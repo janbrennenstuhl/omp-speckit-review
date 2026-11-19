@@ -1,0 +1,14 @@
+{
+  "dual": {
+    "skill_args": "probes=2",
+    "omp_args": []
+  },
+  "single": {
+    "skill_args": "probes=1",
+    "omp_args": []
+  },
+  "single-no-intent": {
+    "skill_args": "probes=1 passes=ground-truth,blast-radius,semantics,feasibility,governance",
+    "omp_args": []
+  }
+}

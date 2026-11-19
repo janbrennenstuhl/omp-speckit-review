@@ -1,0 +1,39 @@
+# Model roles for speckit-review.
+#
+# Merge these keys into ~/.omp/agent/config.yml (or the config.yml of the omp
+# profile you use). Replace every <placeholder> with a model ID that
+# `omp models` lists on your machine.
+#
+# The skill and its agents name roles only. No model ID appears in the skill,
+# so you change models here and nowhere else.
+
+modelRoles:
+  # First verifier. Use your strongest model for reading code.
+  # If unset, spec-probe-a falls through to @slow.
+  reviewa: <provider>/<model-a>:high
+
+  # Second verifier. Use a model from a DIFFERENT family than reviewa. The
+  # value of the second verifier is that it makes different mistakes.
+  # If unset, spec-probe-b falls through to @default: you still get a second
+  # independent read, but not a second model family.
+  reviewb: <provider>/<model-b>:high
+
+  # Arbiter and intent pass (spec-arbiter uses @slow).
+  # slow: <provider>/<model>:high
+
+  # Typed judgments: routing, merging, evidence gate. A local decision model
+  # fits here. Leave unset to skip the judge steps.
+  judge: <local-provider>/<decision-model>
+
+retry:
+  fallbackChains:
+    # An empty chain keeps judgments on the model above. When it is down, the
+    # skill sends every candidate to the arbiter instead of asking another model.
+    judge: []
+
+# If you DO configure a judge fallback chain, omp limits each judge attempt to
+# judgment.attemptTimeoutMs (default 3000 ms) before it moves to the next
+# entry. A local decision model is slower on long states; the skill keeps
+# states short, but raise the limit if judgments keep falling through.
+# judgment:
+#   attemptTimeoutMs: 6000

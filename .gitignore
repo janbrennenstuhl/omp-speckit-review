@@ -1,0 +1,10 @@
+# Eval harness: cloned repositories, checkouts and raw run output.
+evals/.cache/
+evals/results/
+
+# Local eval configurations can name private model IDs.
+evals/configs.json
+
+__pycache__/
+*.pyc
+.DS_Store

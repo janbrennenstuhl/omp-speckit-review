@@ -1,0 +1,295 @@
+{
+  "schema": "speckit-review/case@1",
+  "id": "aib-510-service-icons",
+  "title": "Configurable third-party service icons (spec, plan and tasks before implementation)",
+  "repo": "https://github.com/zalando-incubator/agentic-identity-broker",
+  "head": "bf8b1a84daa35f03ae83793969b9b2781a274304",
+  "base": "f3c7e0f7a9333c80b2a1fe2b5419e6ef3fdf6832",
+  "fetch_ref": "refs/pull/510/head",
+  "feature_dir": "specs/20261118-224349-configure-service-icons",
+  "split": "dev",
+  "control": false,
+  "source": {
+    "kind": "pr-review",
+    "url": "https://github.com/zalando-incubator/agentic-identity-broker/pull/510#pullrequestreview-5979390017",
+    "status": "raised",
+    "note": "Nine inline comments by a human reviewer on the spec pull request, made on the head commit. Two comments report the same problem at two places and are merged into G2. Each item was checked against the repository at head on 2026-11-19. The pull request was still open then, so the author's response is not recorded; update 'status' per item when it is."
+  },
+  "expected": [
+    {
+      "id": "G1",
+      "must": true,
+      "pass": "blast-radius",
+      "summary": "The proposed application-wide Content-Security-Policy `img-src 'self' data:` blocks the user avatar, which the layout loads from an external picture URL. The plan promises not to alter generic avatars and defers the analysis of the policy's application-wide effects to a later security review.",
+      "artifact": [
+        {
+          "path": "specs/20261118-224349-configure-service-icons/spec.md",
+          "line": 459
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/spec.md",
+          "line": 19
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/plan.md",
+          "line": 34
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/plan.md",
+          "line": 60
+        }
+      ],
+      "evidence": [
+        {
+          "path": "web/src/components/layout/AppLayout.tsx",
+          "line": 94
+        },
+        {
+          "path": "internal/adapters/http/handlers/spa.go",
+          "line": 33
+        }
+      ],
+      "keywords": [
+        "img-src",
+        "avatar",
+        "pictureUrl",
+        "Content-Security-Policy"
+      ],
+      "source": "https://github.com/zalando-incubator/agentic-identity-broker/pull/510#discussion_r4632019967"
+    },
+    {
+      "id": "G2",
+      "must": true,
+      "pass": "ground-truth",
+      "summary": "The consent response examples in the journeys show fields `displayName` and `scopes`. The existing consent detail response is `ServiceRequirementForUser` with `serviceName`, `requirementType`, `requiredScopes` and `connectionStatus`. The same wrong shape appears in the removal example.",
+      "artifact": [
+        {
+          "path": "specs/20261118-224349-configure-service-icons/spec.md",
+          "line": 155,
+          "end_line": 157
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/spec.md",
+          "line": 369
+        }
+      ],
+      "evidence": [
+        {
+          "path": "internal/adapters/http/handlers/consent/agent_detail_handler.go",
+          "line": 22
+        },
+        {
+          "path": "api/enduser/openapi.yaml",
+          "line": 3050
+        }
+      ],
+      "keywords": [
+        "displayName",
+        "ServiceRequirementForUser",
+        "serviceName",
+        "requiredScopes"
+      ],
+      "source": "https://github.com/zalando-incubator/agentic-identity-broker/pull/510#discussion_r4632042352"
+    },
+    {
+      "id": "G3",
+      "must": true,
+      "pass": "ground-truth",
+      "summary": "API-003 extends an `available_services` catalog with the icon. The `ThirdpartyService` schema is referenced by no endpoint, no handler under `internal/` writes an `available_services` field, and the permission-set rows only render services that are already in the response's `services` list, which the page maps into the rows. An icon on the service requirement entry is enough; the catalog extension is unnecessary scope.",
+      "artifact": [
+        {
+          "path": "specs/20261118-224349-configure-service-icons/spec.md",
+          "line": 433
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/plan.md",
+          "line": 58
+        }
+      ],
+      "evidence": [
+        {
+          "path": "web/src/components/consent/PermissionSetCard.tsx",
+          "line": 75
+        },
+        {
+          "path": "web/src/pages/AgentGrantDetailPage.tsx",
+          "line": 680
+        },
+        {
+          "path": "api/enduser/openapi.yaml",
+          "line": 3004
+        },
+        {
+          "path": "api/enduser/openapi.yaml",
+          "line": 3133
+        }
+      ],
+      "keywords": [
+        "available_services",
+        "catalog",
+        "PermissionSetCard",
+        "unnecessary"
+      ],
+      "source": "https://github.com/zalando-incubator/agentic-identity-broker/pull/510#discussion_r4632042688"
+    },
+    {
+      "id": "G4",
+      "must": false,
+      "pass": "governance",
+      "summary": "The spec keeps the new API fields 'proposed' and requires a separate explicit confirmation before implementation. The constitution accepts pull request review comments as the record of that confirmation, so the fields can be confirmed in this pull request and need not stay 'proposed' after merge.",
+      "artifact": [
+        {
+          "path": "specs/20261118-224349-configure-service-icons/spec.md",
+          "line": 19
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/spec.md",
+          "line": 433
+        }
+      ],
+      "evidence": [
+        {
+          "path": ".specify/memory/constitution.md",
+          "line": 91
+        }
+      ],
+      "keywords": [
+        "confirmation",
+        "proposed",
+        "constitution",
+        "review comments"
+      ],
+      "source": "https://github.com/zalando-incubator/agentic-identity-broker/pull/510#discussion_r4632042863"
+    },
+    {
+      "id": "G5",
+      "must": true,
+      "pass": "feasibility",
+      "summary": "The spec requires visual checks that compare the rendered icon with the same document in the browser's image mode. The project has no image comparison tooling, and the comparison is the same browser against itself, so it cannot fail. A check of the round-tripped source, a non-zero natural image width and the absence of network requests would prove the same thing.",
+      "artifact": [
+        {
+          "path": "specs/20261118-224349-configure-service-icons/spec.md",
+          "line": 332
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/tasks.md",
+          "line": 103
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/tasks.md",
+          "line": 104
+        }
+      ],
+      "evidence": [
+        {
+          "path": "tests/e2e/frontend/frontend_suite_test.go",
+          "line": 210
+        }
+      ],
+      "keywords": [
+        "visual",
+        "compare",
+        "image",
+        "naturalWidth",
+        "tooling"
+      ],
+      "source": "https://github.com/zalando-incubator/agentic-identity-broker/pull/510#discussion_r4632043061"
+    },
+    {
+      "id": "G6",
+      "must": true,
+      "pass": "feasibility",
+      "summary": "Task T038 drives scenarios through Chromium, Firefox and WebKit and after a PostgreSQL restart inside the browser suite. The suite launches only Chromium, so two more browsers need CI changes no task names. A restart inside the browser suite is new harness work, and the storage tests already cover persistence. A restart check fits the backend container suite, which already has one.",
+      "artifact": [
+        {
+          "path": "specs/20261118-224349-configure-service-icons/tasks.md",
+          "line": 103
+        }
+      ],
+      "evidence": [
+        {
+          "path": "tests/e2e/frontend/frontend_suite_test.go",
+          "line": 210
+        },
+        {
+          "path": "tests/e2e/thirdparty_protected_resource_status_test.go",
+          "line": 378
+        }
+      ],
+      "keywords": [
+        "Chromium",
+        "Firefox",
+        "WebKit",
+        "restart",
+        "harness"
+      ],
+      "source": "https://github.com/zalando-incubator/agentic-identity-broker/pull/510#discussion_r4632043289"
+    },
+    {
+      "id": "G7",
+      "must": true,
+      "pass": "semantics",
+      "summary": "SR-005 rejects every document type declaration. FR-016 says operators must not need to clean up or flatten exported artwork. Exports from older versions of a common vector editor carry an SVG 1.1 DOCTYPE, so a real input is rejected by one rule and must be accepted under the other. The XML parser in use never fetches an external DTD; a DOCTYPE without an internal subset could be allowed.",
+      "artifact": [
+        {
+          "path": "specs/20261118-224349-configure-service-icons/spec.md",
+          "line": 461
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/spec.md",
+          "line": 409
+        }
+      ],
+      "evidence": [
+        {
+          "path": "specs/20261118-224349-configure-service-icons/spec.md",
+          "line": 409
+        }
+      ],
+      "keywords": [
+        "DOCTYPE",
+        "document type",
+        "FR-016",
+        "SR-005",
+        "export"
+      ],
+      "source": "https://github.com/zalando-incubator/agentic-identity-broker/pull/510#discussion_r4632043520"
+    },
+    {
+      "id": "G8",
+      "must": false,
+      "pass": "governance",
+      "summary": "The artifacts carry process residue: a note about how the setup tool reported the branch at the top of the plan, quoted chat in the research file, and dated correction and decision blocks at the top of the spec. Each decision should be stated once in its final form.",
+      "artifact": [
+        {
+          "path": "specs/20261118-224349-configure-service-icons/plan.md",
+          "line": 5
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/spec.md",
+          "line": 15,
+          "end_line": 19
+        }
+      ],
+      "evidence": [
+        {
+          "path": "specs/20261118-224349-configure-service-icons/research.md",
+          "line": 7
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/spec.md",
+          "line": 15
+        }
+      ],
+      "keywords": [
+        "residue",
+        "dated",
+        "once",
+        "setup",
+        "planning notes",
+        "correction"
+      ],
+      "source": "https://github.com/zalando-incubator/agentic-identity-broker/pull/510#discussion_r4632043722"
+    }
+  ]
+}

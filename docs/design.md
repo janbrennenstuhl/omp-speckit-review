@@ -1,0 +1,138 @@
+# Design
+
+This document records why speckit-review is built the way it is, what was
+decided, and what comes next. The README says how to use it.
+
+## The gap
+
+Spec Kit has two checks around the planning artifacts:
+
+- `speckit-analyze` compares `spec.md`, `plan.md`, `tasks.md` and the
+  constitution with each other. It never opens the code.
+- `speckit-converge` reads the code, but it treats the artifacts as the truth
+  and asks only what is still unbuilt.
+
+Neither asks whether the artifacts are right about the system they change.
+That is where a careful human reviewer finds problems. The review that
+prompted this skill left nine comments on a spec pull request. None could be
+found from the three artifacts alone. Each came from holding one statement
+against something outside them:
+
+| Kind of problem | What the statement collided with | The check that finds it |
+|---|---|---|
+| A change to an application-wide setting breaks an existing feature | An existing consumer of that setting | For each cross-cutting change, list every consumer |
+| Example payloads use fields the API does not have | The contract and the handler | Check every as-is statement against its authoritative source |
+| A requirement extends a structure nothing reads | The path the user interface really uses | Trace the path; ask for the smallest sufficient change |
+| A decision is left open | A project rule that could close it now | List every deferred decision and who decides |
+| A check compares a thing with itself | The absence of an independent oracle | Ask what each check could fail on |
+| A test task needs browsers and a restart | The harness as it exists | Check each test task against the harness |
+| Two requirements contradict each other | A real-world input | Run realistic inputs through all rules at once |
+| Process residue in the record | The document itself | State each decision once |
+
+The six passes in `references/passes.md` are these checks, ordered from "does
+the feature make sense" to single tasks.
+
+## What exists already
+
+No public tool was found that does this for Spec Kit (searched November 2026):
+
+| Tool | What it does | Why it is not enough |
+|---|---|---|
+| Red Team extension | Adversarial lens agents attack a spec before planning | Spec only; lenses follow themes such as money or regulation, not the codebase |
+| Spec Critique extension | Product and engineering lenses between plan and tasks | Does not say it reads code |
+| API Evolve extension | Breaking-change detection on contract files | Diffs contracts only; misses prose and application-wide settings |
+| Ripple extension | Side effects across nine categories | Runs after implementation |
+| Generic plan-review and spec-review skills | Persona or angle-based critique; one checks symbols and paths | They reason about the text, or expect another plan format |
+
+The strongest outside evidence is a write-up of one team's plan reviews
+(`eirkkr/fieldkit` issue 97). Checking claims against the code and running
+assumptions found the most. Wording review and a pre-mortem found little. This
+skill is built on that result: **check, do not reason.**
+
+## Decisions
+
+**Claims first, then checks.** One agent extracts every checkable statement
+before anyone judges. Both verifiers then work from the same list, which makes
+their results comparable and makes coverage visible: every claim must end as a
+finding, a question, held, or not checked.
+
+**Evidence or question.** A finding without a `path:line` that collides with
+the artifact is a question. This is the main guard against generic advice. The
+eval harness enforces the mechanical half: it checks that every cited path,
+line and quote exists.
+
+**Two verifiers on different model families.** Only the verification stage is
+doubled. Extraction and the final report each need one author. The second
+verifier doubles the most expensive stage; the eval has to show that it finds
+things the first one misses, or it should be dropped.
+
+**Cross-examination instead of voting.** A finding only one verifier raised is
+sent to the other with the task to disprove it from the repository. A rebuttal
+needs a `path:line` as well. This filters confident mistakes better than
+counting votes, and it costs little because the question is narrow.
+
+**The judge decides, it never discovers.** omp's `judge` role runs typed
+judgments with probabilities, often on a small local decision model. Such a
+model is fast and cheap on short inputs and weak on long ones, and it cannot
+read the repository. So it does three bounded things: tag cross-cutting
+changes, detect duplicate findings, and check that cited lines support a
+finding. It cannot delete a finding. Uncertain answers go to the arbiter.
+
+**Roles, not models.** The skill and agents name omp roles (`reviewa`,
+`reviewb`, `slow`, `judge`, `default`). Models are set in the user's config.
+The repository stays free of model IDs and keeps working as models change.
+
+**Thin agents, one playbook.** The agent files hold a name, a role and a few
+lines. The instructions live in the skill's reference files, which the agents
+read through `skill://`. The two probes must be identical apart from name and
+role; a test checks that.
+
+**Files between stages.** Agents write JSON to the run directory and return
+the path. This avoids truncated subagent output, leaves a full record for
+debugging and calibration, and keeps the format independent of omp's
+structured-output settings.
+
+**Read-only, outside the repository.** The run directory is under the temp
+directory by default. Nothing is written into the feature directory, so a
+review never shows up in a diff.
+
+**User-level, not project-level.** The skill installs under `~/.omp/agent`. It
+learns a project's rules at run time from `AGENTS.md`, the constitution and
+the templates. A project does not need to change to be reviewed.
+
+**Evals beside the skill.** The cases pin public commits and live in this
+repository, not in the reviewed project. The harness uses only the Python
+standard library.
+
+## Limits
+
+- "Does this feature make sense" stays a judgment. The intent pass reports
+  overlap and unneeded scope when it can cite them, and asks otherwise.
+- The semantics pass depends on knowing what real inputs look like. The
+  playbook asks for a concrete input table; that makes such findings more
+  likely, not certain.
+- The harness detects a leaked answer key; it does not sandbox the run.
+- A finding can be correct and still unwelcome. Severity and bucket are the
+  arbiter's judgment, not a measurement.
+
+## Next
+
+In order:
+
+1. **First run.** Install, configure roles, run the skill on the first case
+   with `probes=1`. Fix what the omp runtime rejects (see "Known gaps" in the
+   README).
+2. **Baseline.** Run `speckit-analyze` alone on the same commit and record
+   which expected items it reports.
+3. **Measure single against dual.** Three runs each. Decide whether the
+   second verifier stays the default.
+4. **More cases.** Mine the other spec pull requests that have human review
+   comments. Add a control once the first case's pull request is approved.
+   Hold at least one case out.
+5. **Calibrate the judge** from `judge.json` of real runs.
+6. **Tune the playbook from misses**, never from one case's wording.
+7. **Seeded defects** for volume, reported apart from real cases.
+8. **Choose a license and decide on publication.** Before the repository goes
+   public: confirm where it should live, ask the reviewer whose comments the
+   first case paraphrases, and check that no private model ID or endpoint is
+   in the history.
