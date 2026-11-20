@@ -1,8 +1,9 @@
-# Spec Kit extension for speckit-review.
+# Spec Kit extension for omp-speckit-review.
 #
 # This extension is only the trigger. It adds one command and an optional
 # after_tasks hook to a Spec Kit project. The review itself is the
-# speckit-review skill, which the omp plugin in this repository provides.
+# speckit-review skill, which the omp plugin omp-speckit-review in this
+# repository provides.
 #
 # Install into a Spec Kit project:
 #   specify extension add --dev <path to this repository>/extension
@@ -13,12 +14,12 @@ extension:
   id: "spec-review"
   name: "Spec Review"
   version: "0.1.0"
-  description: "Review spec, plan and tasks against the repository they will change, before implementation. Needs the speckit-review omp plugin."
+  description: "Review spec, plan and tasks against the repository they will change, before implementation. Needs the omp-speckit-review omp plugin."
   category: "process"
   effect: "read-only"
   author: "jbspeakr"
-  repository: "https://github.com/jbspeakr/speckit-review"
-  homepage: "https://github.com/jbspeakr/speckit-review"
+  repository: "https://github.com/jbspeakr/omp-speckit-review"
+  homepage: "https://github.com/jbspeakr/omp-speckit-review"
   # No license has been chosen yet. See the README.
 
 requires:

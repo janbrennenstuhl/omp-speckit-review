@@ -1,6 +1,6 @@
 # Design
 
-This document records why speckit-review is built the way it is, what was
+This document records why omp-speckit-review is built the way it is, what was
 decided, and what comes next. [Usage](usage.md) says how to use it.
 
 ## The gap

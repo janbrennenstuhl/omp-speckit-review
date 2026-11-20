@@ -12,8 +12,8 @@ There are two parts:
 ## 1. The omp plugin
 
 ```sh
-git clone https://github.com/jbspeakr/speckit-review
-omp plugin link ./speckit-review
+git clone https://github.com/jbspeakr/omp-speckit-review
+omp plugin link ./omp-speckit-review
 ```
 
 `omp plugin link` links the clone into omp's plugin directory. omp loads the
@@ -28,7 +28,7 @@ omp plugin list
 Remove it:
 
 ```sh
-omp plugin uninstall speckit-review
+omp plugin uninstall omp-speckit-review
 ```
 
 ### Without the plugin system
@@ -37,7 +37,7 @@ omp plugin uninstall speckit-review
 `~/.omp/agent/agents/` instead. It needs bash.
 
 ```sh
-cd speckit-review
+cd omp-speckit-review
 ./install.sh
 ```
 
