@@ -1,6 +1,6 @@
 # Status and known gaps
 
-speckit-review is **v0**. It runs end to end on omp, headless, with both
+omp-speckit-review is **v0**. It runs end to end on omp, headless, with both
 verifiers, the judge and the arbiter. It has been measured on one case only.
 
 ## Results so far

@@ -1,14 +1,18 @@
 {
-  "name": "speckit-review",
+  "name": "omp-speckit-review",
   "version": "0.1.0",
   "description": "Review a Spec Kit feature (spec, plan, tasks) against the repository it will change, before implementation.",
   "private": true,
   "license": "UNLICENSED",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jbspeakr/speckit-review.git"
+    "url": "git+https://github.com/jbspeakr/omp-speckit-review.git"
   },
-  "keywords": ["omp-plugin", "spec-kit", "review"],
+  "keywords": [
+    "omp-plugin",
+    "spec-kit",
+    "review"
+  ],
   "files": [
     "skills/",
     "agents/",

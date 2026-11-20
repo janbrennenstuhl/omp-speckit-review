@@ -37,7 +37,7 @@ check and still:
 - plan a test that cannot fail, or one the harness cannot run;
 - leave open a decision that the project's own rules could close today.
 
-A careful human reviewer finds these by opening the code. **speckit-review
+A careful human reviewer finds these by opening the code. **omp-speckit-review
 does the same, and every finding must cite the line.**
 
 ## What you get
@@ -77,6 +77,9 @@ proposed · found by a, b · agreed
 git clone https://github.com/jbspeakr/omp-speckit-review
 omp plugin link ./omp-speckit-review
 ```
+
+The plugin is called `omp-speckit-review`. The skill it provides is
+`speckit-review`, so you invoke it as `/skill:speckit-review`.
 
 **2. Choose your models.** Add the roles to `~/.omp/agent/config.yml`:
 

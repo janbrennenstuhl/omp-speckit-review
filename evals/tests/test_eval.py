@@ -781,7 +781,7 @@ class PackagingTest(unittest.TestCase):
 
     def test_omp_plugin_manifest(self):
         package = json.loads((REPO / "package.json").read_text(encoding="utf-8"))
-        self.assertEqual(package["name"], "speckit-review")
+        self.assertEqual(package["name"], "omp-speckit-review")
         self.assertRegex(package["version"], r"^\d+\.\d+\.\d+$")
         # omp skips a package without an `omp` (or legacy `pi`) field.
         self.assertIsInstance(package.get("omp"), dict)
