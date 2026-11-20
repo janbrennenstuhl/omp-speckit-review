@@ -54,7 +54,8 @@ a claim both probes found `held` is listed once, and a claim one probe found
    - **Merge** duplicates. Keep the more specific statement and all evidence.
 3. Candidates marked `agreed` or `supported` are kept unless you see a reason
    in the repository to drop them. Spot-check at least three of them.
-4. Read the probes' worksheets (`passes.md`, "Worksheets"). They can hold a
+4. Read the probes' worksheets: the `worksheets` object in `probe-a.json` and
+   `probe-b.json` in the run directory (`passes.md`, "Worksheets"). They can hold a
    problem that no candidate was written for: a consumer marked `breaks`, an
    input marked `conflict`, a check that is not available or has nothing it
    could fail on, a decision marked `closable_now`. Check each such entry in
