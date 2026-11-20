@@ -1,7 +1,7 @@
 # Design
 
 This document records why speckit-review is built the way it is, what was
-decided, and what comes next. The README says how to use it.
+decided, and what comes next. [Usage](usage.md) says how to use it.
 
 ## The gap
 
@@ -154,8 +154,8 @@ standard library.
 In order:
 
 1. **First run.** Link the plugin, configure roles, run the skill on the
-   first case with `probes=1`. Fix what the omp runtime rejects (see "Known
-   gaps" in the README). Then install the extension in a scratch Spec Kit
+   first case with `probes=1`. Fix what the omp runtime rejects (see
+   [Status](status.md)). Then install the extension in a scratch Spec Kit
    project and check that the hook prompt appears after `/speckit.tasks`.
 2. **Baseline.** Run `speckit-analyze` alone on the same commit and record
    which expected items it reports.
