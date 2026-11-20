@@ -100,8 +100,15 @@ of their words, and the matcher will pair them. A wrong match goes into
 `matches.json` as `"F17": null`. Do not quote a recall number from matches
 nobody has read.
 
+**Label the extras.** An unmatched finding is not a wrong finding. The human
+reviewer of a case found what one person found in one sitting. Check each
+extra against the repository and label it in `labels.json`. A case's expected
+list measures recall; only the labels say whether the rest is signal or
+noise.
+
 Scores between 0.35 and 0.55 are reported as `uncertain` and count as
-unmatched. Two ways to settle them:
+unmatched, when the finding shares at least a keyword or an evidence file
+with the item. A nearby line alone is not listed. Two ways to settle them:
 
 - **The judge role.** `python3 evals/eval.py adjudicate <case> <findings.json> --run`
   asks omp's `judge` role, for example a local decision model, to map each
@@ -241,7 +248,7 @@ later numbers have something to stand against.
 | Date | Case | Config | Runs | Must recall | All recall | Findings | Extras | Anchors | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-11-20 | `aib-510-service-icons` | `dual` | 1 | 3/6 | 4/8 | 12 | 8, one verified valid | 12/12 | Judge off: the harness prompt forbade "the network". 985 claims; verifier A left 487 unchecked. Findings capped at 12. G3 raised by verifier B, turned into a question by the arbiter. G4, G5, G7 raised by neither verifier |
-| 2026-11-20 | `aib-510-service-icons` | `dual` | 1 | 3/6 (4/6 with questions) | 5/8 | 19 | 4 verified valid, rest not labelled | 19/19 | After the claim, worksheet and judge changes. Matches read by hand: G2, G4, G5, G6, G8 as findings; G7 as a question with the same input the reviewer named; G1 not found (the verifiers listed other consumers of the policy, not the one that breaks); G3 not confirmed. 223 claims; held 148/148 cite a real line; judge 46 calls, none failed, about 39 s. 34.7 minutes |
+| 2026-11-20 | `aib-510-service-icons` | `dual` | 1 | 3/6 (4/6 with questions) | 5/8 | 19 | 14: 8 verified valid, 0 invalid, 6 not checked | 19/19 | After the claim, worksheet and judge changes. Matches confirmed by title: G2, G4, G5, G6, G8 as findings; G7 as a question with the same input the reviewer named. G1 not found: the verifiers listed other consumers of the policy, not the one that breaks. G3: every fact was found, but no verifier concluded that the extension is unneeded; the arbiter raised a related scope finding (F11). 223 claims; held 148/148 cite a real line; judge 46 calls, none failed, about 39 s. 34.7 minutes |
 
 The two rows are not a before-and-after measurement. Each is one run, several
 things changed between them, and the playbook was changed after reading the

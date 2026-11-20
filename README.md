@@ -9,10 +9,12 @@ It answers one question: *if the team implements this feature exactly as
 written, what goes wrong?*
 
 > **Status: v0.** The skill runs end to end on omp, headless, with both
-> verifiers and the arbiter. One eval run is recorded in
-> [evals/README.md](evals/README.md#results-so-far); one run on one case
-> proves little. The judge steps have not worked reliably yet. See
-> [Known gaps](#known-gaps).
+> verifiers, the judge and the arbiter. Two eval runs on one case are recorded
+> in [evals/README.md](evals/README.md#results-so-far). In the second, it
+> reported five of the eight problems a human reviewer had found, and eight
+> further findings that were checked against the code and are correct. That
+> is one run on the case the passes were written after; it proves little.
+> See [Known gaps](#known-gaps).
 
 ## Why
 

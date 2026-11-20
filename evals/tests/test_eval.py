@@ -112,15 +112,25 @@ class MatchingTest(unittest.TestCase):
                             "the image policy means the profile picture is blocked")
         score, parts = harness.score_pair(other, expected)
         self.assertEqual(parts["must_mention"], 0.0)
-        self.assertLess(score, harness.MATCH_AT)
-        self.assertGreaterEqual(score, harness.UNCERTAIN_AT)  # still shown to a human
+        self.assertLess(score, harness.UNCERTAIN_AT)
         self.assertGreaterEqual(harness.score_pair(same, expected)[0], harness.MATCH_AT)
         case = make_case(expected=[dict(expected, must=True, **{"pass": "blast-radius"}, summary="s")])
         result = harness.grade(case, make_doc([other]))
         self.assertEqual(result["missed"], ["G1"])
-        self.assertEqual([u["finding"] for u in result["uncertain"]], ["F4"])
+        self.assertEqual(result["uncertain"], [])      # not a candidate for a second look
+        self.assertEqual(result["extras"], ["F4"])     # but still listed, with its title
         bad = dict(case["expected"][0], must_mention=[])
         self.assertTrue(any("must_mention" in e for e in harness.validate_case(make_case(expected=[bad]))[0]))
+
+    def test_a_nearby_line_alone_is_not_uncertain(self):
+        case = make_case()
+        beside = make_finding("F1", "specs/001-demo/spec.md", 41, "unrelated/file.py", "a different matter")
+        worded = make_finding("F2", "specs/001-demo/plan.md", 3, "unrelated/file.py", "the rate limit and the export")
+        result = harness.grade(case, make_doc([beside, worded]))
+        self.assertEqual(result["uncertain"], [])   # F1: line only. F2: words only, score 0.30
+        shares_file = make_finding("F3", "specs/001-demo/plan.md", 3, "jobs/export.py", "the rate limit")
+        result = harness.grade(case, make_doc([shares_file]))
+        self.assertEqual([u["finding"] for u in result["uncertain"]], ["F3"])
 
     def test_matches_carry_the_title_for_confirmation(self):
         case = make_case()

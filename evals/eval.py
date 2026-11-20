@@ -456,13 +456,14 @@ def score_pair(item: Dict[str, Any], expected: Dict[str, Any], window: int = DEF
     parts = {"anchor": anchor, "evidence": evidence, "keywords": round(keyword, 3)}
     # 'must_mention' lists terms without which a finding cannot be about this
     # item. Two different problems often share a line and half the vocabulary.
-    # Without one of the terms the pair is never matched automatically; it can
-    # still show up as uncertain, for a judge or a human.
+    # Without one of the terms the pair is neither matched nor listed as
+    # uncertain. The finding stays among the extras, which are printed with
+    # their titles, so a human still sees it.
     required = [norm_text(k) for k in expected.get("must_mention") or [] if k]
     if required:
         parts["must_mention"] = 1.0 if any(re.search(r"(?<![a-z0-9])" + re.escape(k), text) for k in required) else 0.0
         if not parts["must_mention"]:
-            score = min(score, MATCH_AT - 0.01)
+            score = min(score, UNCERTAIN_AT - 0.01)
     return round(score, 3), parts
 
 
@@ -490,9 +491,12 @@ def best_matches(items: List[Dict[str, Any]], targets: List[Dict[str, Any]], win
             score, parts = score_pair(item, target, window)
             if best is None or score > best[0]:
                 best = (score, parts, target["id"])
+        # A pair is worth a second look only when the finding shares words or
+        # an evidence file with the item. Sitting on a nearby line is not enough.
+        has_content = bool(best) and (best[1]["keywords"] > 0 or best[1]["evidence"] > 0)
         if best and best[0] >= MATCH_AT:
             matches.append({"expected": best[2], "finding": ident, "score": best[0], "via": "heuristic", "parts": best[1]})
-        elif best and best[0] >= UNCERTAIN_AT:
+        elif best and best[0] >= UNCERTAIN_AT and has_content:
             uncertain.append({"expected": best[2], "finding": ident, "score": best[0], "parts": best[1]})
             unmatched.append(ident)
         else:
