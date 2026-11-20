@@ -76,8 +76,12 @@ This symlinks the skill into `~/.omp/agent/skills/speckit-review` and the four
 agents into `~/.omp/agent/agents/`, so `git pull` updates them. Options:
 `--copy` copies instead of linking, `--dir <path>` targets another omp agent
 directory or profile, `--uninstall` removes what the script installed,
-`--dry-run` shows what would happen. The script never replaces a file it did
-not install.
+`--dry-run` shows what would happen.
+
+The script replaces an existing link, for example one left by another clone of
+this repository. It stops when a real file or directory is in the way, such as
+a manual copy of the skill. Run `./install.sh --force` then: it moves what is
+in the way to `~/.omp/agent/.speckit-review-backup/` and installs the link.
 
 ## Configure the model roles
 
