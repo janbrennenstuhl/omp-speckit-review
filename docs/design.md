@@ -1,7 +1,7 @@
 # Design
 
 This document records why omp-speckit-review is built the way it is, what was
-decided, and what comes next. The README says how to use it.
+decided, and what comes next. [Usage](usage.md) says how to use it.
 
 ## The gap
 
@@ -112,9 +112,27 @@ structured-output settings.
 directory by default. Nothing is written into the feature directory, so a
 review never shows up in a diff.
 
-**User-level, not project-level.** The skill installs under `~/.omp/agent`. It
-learns a project's rules at run time from `AGENTS.md`, the constitution and
-the templates. A project does not need to change to be reviewed.
+**User-level, not project-level.** The skill and agents ship as one omp
+plugin, installed once per user. The skill learns a project's rules at run
+time from `AGENTS.md`, the constitution and the templates. A project does not
+need to change to be reviewed.
+
+**The engine is a plugin, the trigger is an extension.** omp loads `skills/`
+and `agents/` from a linked plugin, so `omp plugin link` replaces the
+hand-made symlinks of `install.sh`. A plugin cannot set model roles, so roles
+stay in the user's config. Spec Kit has its own extension system with hooks
+around each command, and an omp integration that turns extension commands
+into omp slash commands. The extension in `extension/` is opt-in per project
+and holds no instructions. Its one command calls the skill. Its directory is
+not called `commands/` at the root, because omp would load that as plugin
+commands.
+
+**The hook is `after_tasks`, and it is optional.** After `/speckit.tasks` all
+three artifacts exist, so every pass can run. An optional hook shows a prompt
+and the user decides. A mandatory hook would start two verifiers after every
+task generation, in a session already full of that work. `after_analyze`
+would match the old advice to review once analyze is clean, but many teams
+skip analyze. `before_implement` comes too late to change the spec cheaply.
 
 **Evals beside the skill.** The cases pin public commits and live in this
 repository, not in the reviewed project. The harness uses only the Python
@@ -135,9 +153,10 @@ standard library.
 
 In order:
 
-1. **First run.** Install, configure roles, run the skill on the first case
-   with `probes=1`. Fix what the omp runtime rejects (see "Known gaps" in the
-   README).
+1. **First run.** Link the plugin, configure roles, run the skill on the
+   first case with `probes=1`. Fix what the omp runtime rejects (see
+   [Status](status.md)). Then install the extension in a scratch Spec Kit
+   project and check that the hook prompt appears after `/speckit.tasks`.
 2. **Baseline.** Run `speckit-analyze` alone on the same commit and record
    which expected items it reports.
 3. **Measure single against dual.** Three runs each. Decide whether the
@@ -151,4 +170,7 @@ In order:
 8. **Choose a license and decide on publication.** Before the repository goes
    public: confirm where it should live, ask the reviewer whose comments the
    first case paraphrases, and check that no private model ID or endpoint is
-   in the history.
+   in the history. After that, set the license in `package.json` and
+   `extension/extension.yml`, and decide on an omp marketplace entry and a
+   submission to Spec Kit's community extension catalog. The id `review` is
+   taken there; this extension uses `spec-review`.

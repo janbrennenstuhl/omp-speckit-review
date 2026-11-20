@@ -214,7 +214,7 @@ should become `must: false` or be removed.
 
 ## Calibrating the judge
 
-The judge's thresholds in `skill/speckit-review/references/judge.md` are
+The judge's thresholds in `skills/speckit-review/references/judge.md` are
 starting values. The question to answer first is not which threshold is right
 but whether the judge's answers carry information at all.
 
