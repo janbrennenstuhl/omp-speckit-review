@@ -198,12 +198,18 @@ class AnchorTest(unittest.TestCase):
             (repo / "api.py").write_text("a\nb\nc\n", encoding="utf-8")
             good = make_finding("F1", "specs/spec.md", 3, "api.py", "t")
             good["artifact"]["quote"] = "The service MUST return the total ... all orders."
+            held = [{"claim_id": "C1", "evidence": {"path": "api.py", "line": 2}},
+                    {"claim_id": "C2", "evidence": {"path": "api.py", "line": 99}},
+                    {"claim_id": "C3"}]
             bad_line = make_finding("F2", "specs/spec.md", 99, "api.py", "t")
             bad_path = make_finding("F3", "specs/spec.md", 3, "missing.py", "t")
             bad_quote = make_finding("F4", "specs/spec.md", 3, "api.py", "t")
             bad_quote["artifact"]["quote"] = "The service MUST return nothing at all"
             escape = make_finding("F5", "../outside.md", 1, "api.py", "t")
-            result = harness.check_anchors(make_doc([good, bad_line, bad_path, bad_quote, escape]), repo)
+            doc = make_doc([good, bad_line, bad_path, bad_quote, escape])
+            doc["held"] = held
+            result = harness.check_anchors(doc, repo)
+            self.assertEqual(result["held"], {"entries": 3, "with_valid_evidence": 1, "rate": 0.333})
             self.assertEqual(result["checked"], 5)
             self.assertEqual(result["valid"], 1)
             self.assertEqual({p["finding"] for p in result["problems"]}, {"F2", "F3", "F4", "F5"})
@@ -379,7 +385,7 @@ class TraceTest(unittest.TestCase):
                 "G1": "reported",
                 "G2": "dropped by the arbiter",
                 "G3": "lost in merging",
-                "G4": "judged true by a verifier",
+                "G4": "never raised; claims on these lines marked true",
                 "G5": "extracted, never raised",
                 "G6": "not extracted",
                 "G7": "lost after merging",
@@ -388,6 +394,48 @@ class TraceTest(unittest.TestCase):
             self.assertEqual(rows["G2"]["claims"], ["C002:delta/cross-cutting"])
             self.assertEqual(rows["G4"]["held_by"], ["a", "b"])
             self.assertEqual(harness.main(["trace", "-", str(run)]), 2)  # unknown case: clean error
+
+    def test_a_candidate_counts_for_one_item_only(self):
+        """A candidate on a neighbouring line must not be blamed for another item's loss."""
+        case = make_case(expected=[
+            self.expected("G1", 100, "a.py", ["alpha"]),
+            self.expected("G2", 103, "b.py", ["beta"]),   # three lines from G1, never raised
+            self.expected("G3", 300, "c.py", ["gamma"]),  # only a weak, line-only candidate
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            harness.write_json(run / "claims.json", {"claims": [
+                {"id": "C1", "artifact": "spec.md", "line": 100, "type": "rule"},
+                {"id": "C2", "artifact": "spec.md", "line": 103, "type": "rule"},
+                {"id": "C3", "artifact": "spec.md", "line": 300, "type": "rule"}]})
+            about_g1 = make_finding("B5", "specs/001-demo/spec.md", 101, "a.py", "alpha problem")
+            near_g3 = make_finding("B7", "specs/001-demo/spec.md", 299, "zzz.py", "something else entirely")
+            harness.write_json(run / "probe-b.json", {"candidates": [about_g1, near_g3], "held": []})
+            harness.write_json(run / "candidates.json", {"candidates": [about_g1, near_g3]})
+            doc = make_doc([])
+            doc["dropped"] = [{"candidate_id": "B5", "reason": "existing behavior"},
+                              {"candidate_id": "B7", "reason": "not a defect"}]
+            harness.write_json(run / "findings.json", doc)
+            rows = {row["id"]: row for row in harness.trace(case, run)}
+        self.assertEqual(rows["G1"]["stage"], "dropped by the arbiter")
+        self.assertEqual(rows["G2"]["stage"], "extracted, never raised")
+        self.assertEqual(rows["G3"]["stage"], "possibly raised, check by hand")
+        self.assertIn("something else entirely", rows["G3"]["detail"])
+
+    def test_candidate_links_show_what_a_candidate_became(self):
+        case = make_case(expected=[self.expected("G1", 10, "a.py", ["alpha"])])
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            candidate = make_finding("A1", "specs/001-demo/spec.md", 10, "a.py", "alpha problem")
+            harness.write_json(run / "probe-a.json", {"candidates": [candidate]})
+            harness.write_json(run / "candidates.json", {"candidates": [dict(candidate, status="contested")]})
+            doc = make_doc([], questions=[{"id": "Q5", "question": "Is the extra scope needed?", "why": "open",
+                                           "artifact": {"path": "specs/001-demo/plan.md", "line": 3},
+                                           "candidate_ids": ["A1"]}])
+            harness.write_json(run / "findings.json", doc)
+            row = harness.trace(case, run)[0]
+        self.assertEqual(row["stage"], "reported in another form")
+        self.assertIn("question Q5", row["detail"])
 
     def test_trace_survives_missing_and_broken_files(self):
         case = make_case()

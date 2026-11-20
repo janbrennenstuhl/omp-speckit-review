@@ -65,12 +65,18 @@ stage that still had it. It needs no new run.
 | Stage reported by `trace` | Meaning | Where to look |
 |---|---|---|
 | `not extracted` | No claim sits on the item's artifact lines | `references/claims.md` |
-| `extracted, never raised` | The claim exists, no verifier objected and none marked it true | `references/passes.md`: the pass in the item's `pass` field |
-| `judged true by a verifier` | A verifier checked a claim on these lines and found it correct | The pass's procedure, or the claim is too coarse to carry the problem |
+| `extracted, never raised` | The claim exists, and no verifier raised or confirmed it | `references/passes.md`: the pass in the item's `pass` field, and whether the claim was checked at all |
+| `never raised; claims on these lines marked true` | A verifier marked claims on these lines as correct. The claim may be too coarse to carry the problem, or it was confirmed without a real check | The pass's procedure; the `held` evidence |
+| `possibly raised, check by hand` | A candidate sits on the item's lines but shares neither evidence nor keywords with it. Usually it is about something else | Read the candidate's title in the output |
 | `lost in merging` | A probe raised it; it is not in `candidates.json` | Step 5 of the playbook |
-| `lost after merging` | It is in `candidates.json`, but not in the findings and not under `dropped` | `references/report.md`: the arbiter dropped it without a record |
+| `lost after merging` | It is in `candidates.json`, but in no finding, no question and not under `dropped` | `references/report.md`: every candidate must have one fate |
+| `reported in another form` | The arbiter made a finding or question from it that the grader did not match | Usually a grading matter: use `matches.json` |
 | `dropped by the arbiter` | Dropped with a reason | Read the reason. The arbiter may be right |
 | `question` | Raised as a question, not as a finding | Often fine; the evidence was not found |
+
+`trace` gives each candidate to the one expected item it matches best. A
+candidate is about one problem, and without this rule a candidate on a
+neighbouring line would be blamed for every item near it.
 
 Read one trace as a hint, not as a rule. Change the playbook only when the
 same stage loses items across several runs or cases.
@@ -207,7 +213,7 @@ later numbers have something to stand against.
 
 | Date | Case | Config | Runs | Must recall | All recall | Findings | Extras | Anchors | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| 2026-11-20 | `aib-510-service-icons` | `dual` | 1 | 3/6 | 4/8 | 12 | 8, not labelled | 12/12 | Judge not used (degraded, reason not recorded). Report at its limit of 12 findings. 685 held entries |
+| 2026-11-20 | `aib-510-service-icons` | `dual` | 1 | 3/6 | 4/8 | 12 | 8, one verified valid | 12/12 | Judge not used, reason not recorded. 985 claims; verifier A left 487 unchecked. Findings were capped at 12. One missed item was raised by verifier B and turned into a question by the arbiter |
 
 Not measured yet: `speckit-analyze` alone on the same commit, more than one
 run, any case other than the one the passes were written after.

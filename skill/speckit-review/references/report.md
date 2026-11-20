@@ -44,6 +44,13 @@ a claim both probes found `held` is listed once, and a claim one probe found
    - **Narrow** it when part is real. Rewrite the statement to the true part.
    - **Drop** it when it is wrong. Record it under `dropped` with the reason
      and the `path:line` that shows it. Never drop without a reason.
+     "Wrong" means the collision is disproved: the cited lines do not say what
+     the candidate says, or other code handles the case. A candidate that says
+     the artifacts build more than is needed is not disproved by showing that
+     the existing behavior is fine. If you disagree with such a candidate on
+     judgment, not on fact, keep it as a `proposed` finding with your
+     objection as the `alternative`, or turn it into a question. Do not drop
+     it.
    - **Merge** duplicates. Keep the more specific statement and all evidence.
 3. Candidates marked `agreed` or `supported` are kept unless you see a reason
    in the repository to drop them. Spot-check at least three of them.
@@ -117,6 +124,7 @@ is the formal definition.
       "alternative": "The main other option, or null.",
       "provenance": {
         "found_by": ["a", "b"],
+        "candidate_ids": ["A3", "B7"],
         "rebuttal": "agreed",
         "judge": {"support": "supports", "confidence": 0.91}
       }
@@ -127,7 +135,8 @@ is the formal definition.
       "id": "Q1",
       "artifact": {"path": "specs/123-example/spec.md", "line": 120, "quote": "exact words"},
       "question": "One sentence.",
-      "why": "What was checked and why it did not settle the matter."
+      "why": "What was checked and why it did not settle the matter.",
+      "candidate_ids": ["B5"]
     }
   ],
   "held": [
@@ -147,20 +156,26 @@ Rules:
 
 - Number findings `F1`, `F2`, ... in report order: by severity, then by pass in
   the order of `passes.md`, then by artifact line.
-- `provenance.found_by`: `a`, `b` or `arbiter`. `provenance.rebuttal`: one of
-  `agreed`, `upheld`, `narrowed`, `refuted`, `none`. `provenance.judge` is
-  `null` when the judge did not run.
+- `provenance.found_by`: `a`, `b` or `arbiter`. `provenance.candidate_ids`:
+  the ids of every candidate this finding was made from, as they appear in
+  `candidates.json` and the probe files; empty for a finding of your own.
+  `provenance.rebuttal`: one of `agreed`, `upheld`, `narrowed`, `refuted`,
+  `none`. `provenance.judge` is `null` when the judge did not run.
+- **Every candidate has exactly one fate.** Each id in `candidates.json` must
+  appear in one finding's `candidate_ids`, in one question's `candidate_ids`,
+  or under `dropped`. Check this before you write the file. A candidate that
+  vanishes cannot be reviewed by anyone.
 - Every path is relative to the repository root. Every line number is read
   from the file.
 - A finding always has at least one `evidence` entry. If you cannot give one,
   it is a question.
 - `held` and `not_checked` hold each claim once. `stats.held` counts claims,
-  not entries from two verifiers.
-- When you hold more supported candidates than the limit below allows, list
-  every one you left out under `dropped` with the reason `over the limit`.
-  Never leave a candidate out without a `dropped` entry.
-- At most 12 findings. If more survive, keep all `blocker` and `major`
-  findings and fold `minor` findings with the same cause into one.
+  not entries from two verifiers. Keep a `held` entry only when it carries
+  evidence with `path` and `line`; move the others to `not_checked` with the
+  reason `no evidence given`.
+- There is no limit on findings. Keep every finding that survives your
+  check. Merge findings with the same cause into one; that is the only reason
+  to reduce the number. The report shows the less severe ones in short form.
 
 ## report.md
 
@@ -187,6 +202,14 @@ Feature `<feature_dir>` at `<head, 8 characters>` · passes: <list> · verifiers
 <bucket> · found by <a, b> · <rebuttal>
 
 ### F2 · ...
+
+### Minor
+
+<Write blocker and major findings in the full form above. Write the first
+five minor findings in full as well. Write any further minor finding as one
+line:>
+
+- **F14** `<artifact path>:<line>` <title>. Evidence: `<path>:<line>`. Change: <change>
 
 ## Questions
 

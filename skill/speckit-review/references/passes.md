@@ -17,9 +17,23 @@ General rules for all passes:
 - Prefer the authoritative source. For an API shape, that is the contract file
   and then the handler that writes the response, not a test fixture or the
   documentation. Name the source you used.
+- Work in priority order. Check every priority 1 claim first, across all your
+  passes. Then priority 2. Check priority 3 only if you have budget left.
+  Group claims by `subject` and check one subject at a time. A claim's
+  `also_at` places are part of it: when the places disagree, that is a
+  candidate for the semantics pass.
 - For every claim you check, record the result: `held`, `false`, `unclear`.
   A `false` claim becomes a candidate finding. An `unclear` claim becomes a
   question. A `held` claim goes to the `held` list with its evidence.
+- **`held` means you opened the evidence.** Mark a claim `held` only when you
+  read the line that makes it true, and give that `path:line`. A claim that
+  merely looks right, or that you did not get to, is `not_checked`. A long
+  `held` list without evidence is worse than a short honest one, because the
+  reader relies on it.
+- Depth before breadth. Ten claims checked to the bottom find more than a
+  hundred confirmed at a glance. The passes below describe checks that take
+  several steps: listing every consumer, running inputs through all rules,
+  reading how the harness is set up. Do them in full for priority 1.
 - Do not report something that is true for every project ("consider load",
   "add monitoring"). Report only what a named line in this repository makes
   wrong, risky or impossible.
@@ -269,11 +283,15 @@ Rules:
 - Read every line number from the file. A wrong line number makes the finding
   useless to the author and fails the evidence check.
 - `quote` is the exact text of the artifact line, at most 240 characters.
-- Every `as-is`, `invariant`, `verification` and `deferred` claim and every
-  `cross-cutting` delta must end in exactly one of `candidates`, `questions`,
-  `held` or `not_checked`.
-- At most 15 candidates. If you have more, keep the ones that break existing
-  behavior or rest on a false statement, and put the rest in `questions`.
+- Every priority 1 claim must end in exactly one of `candidates`, `questions`,
+  `held` or `not_checked`, and `not_checked` needs a real reason for it. For
+  priority 2 and 3, list what you checked; claims you did not reach can go to
+  `not_checked` as one entry per priority with the reason `budget` and a
+  count: `{"claim_id": "priority-3", "reason": "budget", "count": 41}`.
+- Every `held` entry carries `evidence` with `path` and `line`.
+- At most 20 candidates. If you have more, keep the ones that break existing
+  behavior, rest on a false statement, or make a check or a task impossible,
+  and put the rest in `questions`.
 
 In rebuttal mode, write:
 

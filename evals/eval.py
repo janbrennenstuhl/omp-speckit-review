@@ -364,11 +364,24 @@ def check_anchors(doc: Dict[str, Any], repo: Path) -> Dict[str, Any]:
             problems.extend({"finding": ident, "problem": p} for p in found)
         else:
             valid += 1
+    # A claim counts as 'held' only when a verifier names the line that makes
+    # it true. Entries without evidence, or with evidence that does not exist,
+    # show that claims were waved through.
+    held = [h for h in doc.get("held") or [] if isinstance(h, dict)]
+    held_ok = 0
+    for entry in held:
+        evidence = entry.get("evidence") if isinstance(entry.get("evidence"), dict) else {}
+        content = lines_of(evidence.get("path")) if evidence.get("path") else None
+        line = evidence.get("line")
+        if content is not None and isinstance(line, int) and 1 <= line <= len(content):
+            held_ok += 1
     return {
         "checked": checked,
         "valid": valid,
         "rate": round(valid / checked, 3) if checked else None,
         "problems": problems,
+        "held": {"entries": len(held), "with_valid_evidence": held_ok,
+                 "rate": round(held_ok / len(held), 3) if held else None},
     }
 
 
@@ -560,8 +573,6 @@ def print_grade(result: Dict[str, Any]) -> None:
         held += f" ({counts['held']} entries, so claims are listed more than once)"
     print(f"  verdict {result['verdict']} · {counts['findings']} findings · "
           f"{counts['questions']} questions · {counts['dropped']} dropped · {held}")
-    if counts["findings"] >= 12:
-        print("  note    the report is at its limit of 12 findings; check 'dropped' for candidates left out")
     print(f"  recall  must {result['found']['must']}/{result['expected']['must']} ({pct(recall['must'])}) · "
           f"all {result['found']['all']}/{result['expected']['all']} ({pct(recall['all'])}) · "
           f"with questions {pct(recall['with_questions'])}")
@@ -591,6 +602,10 @@ def print_grade(result: Dict[str, Any]) -> None:
         print(f"  anchors {anchors['valid']}/{anchors['checked']} valid ({pct(anchors['rate'])})")
         for problem in anchors["problems"]:
             print(f"    {problem['finding']}: {problem['problem']}")
+        held_check = anchors.get("held") or {}
+        if held_check.get("entries"):
+            print(f"  held    {held_check['with_valid_evidence']}/{held_check['entries']} entries cite a line that exists "
+                  f"({pct(held_check['rate'])})")
     if result["format_errors"]:
         print("  format errors:")
         for error in result["format_errors"]:
@@ -948,71 +963,121 @@ def claims_at(claims: List[Dict[str, Any]], expected: Dict[str, Any], feature_di
     return hits
 
 
+def assign_candidates(candidates: List[Dict[str, Any]], expected: List[Dict[str, Any]],
+                      window: int) -> Dict[str, Tuple[str, float]]:
+    """Give each candidate the one expected item it matches best.
+
+    A candidate is about one problem. Without this, a candidate that merely
+    sits on a neighbouring line would be counted for every item near it.
+    """
+    assigned: Dict[str, Tuple[str, float]] = {}
+    for candidate in candidates:
+        best: Optional[Tuple[str, float]] = None
+        for item in expected:
+            score, _ = score_pair(candidate, item, window)
+            if best is None or score > best[1]:
+                best = (item["id"], score)
+        if best and best[1] >= UNCERTAIN_AT:
+            assigned[str(candidate.get("id"))] = best
+    return assigned
+
+
 def trace(case: Dict[str, Any], review_dir: Path, window: int = DEFAULT_WINDOW) -> List[Dict[str, Any]]:
     """For each expected item, find the last stage of the run that still had it."""
-    doc = read_lenient(review_dir / "findings.json") or {}
-    claims_doc = read_lenient(review_dir / "claims.json") or {}
-    merged = read_lenient(review_dir / "candidates.json") or {}
-    probes = {name: read_lenient(review_dir / f"probe-{name}.json") or {} for name in ("a", "b")}
+    doc = read_lenient(review_dir / "findings.json")
+    doc = doc if isinstance(doc, dict) else {}
+    claims_doc = read_lenient(review_dir / "claims.json")
+    merged_doc = read_lenient(review_dir / "candidates.json")
     claims = dicts(claims_doc.get("claims")) if isinstance(claims_doc, dict) else []
-    graded = grade(case, doc if isinstance(doc, dict) else {})
+    merged = dicts(merged_doc.get("candidates")) if isinstance(merged_doc, dict) else []
+    expected_items = case.get("expected") or []
+
+    probe_candidates: List[Dict[str, Any]] = []
+    held: Dict[str, set] = {}
+    for name in ("a", "b"):
+        probe = read_lenient(review_dir / f"probe-{name}.json")
+        if not isinstance(probe, dict):
+            continue
+        for candidate in dicts(probe.get("candidates")):
+            probe_candidates.append(dict(candidate, _probe=name))
+        held[name] = {str(h.get("claim_id")) for h in dicts(probe.get("held"))}
+
+    probe_best = assign_candidates(probe_candidates, expected_items, window)
+    merged_best = assign_candidates(merged, expected_items, window)
+
+    graded = grade(case, doc)
     reported = {m["expected"]: m for m in graded["matches"]}
-    dropped = {str(d.get("candidate_id")): str(d.get("reason") or "") for d in dicts(doc.get("dropped"))} \
-        if isinstance(doc, dict) else {}
+    dropped = {str(d.get("candidate_id")): str(d.get("reason") or "") for d in dicts(doc.get("dropped"))}
+    # Exact links, when the arbiter recorded which candidates each result came from.
+    became: Dict[str, str] = {}
+    for finding in dicts(doc.get("findings")):
+        for ident in as_list((finding.get("provenance") or {}).get("candidate_ids")):
+            became[str(ident)] = f"finding {finding.get('id')}"
+    for index, question in enumerate(dicts(doc.get("questions")), start=1):
+        for ident in as_list(question.get("candidate_ids")):
+            became[str(ident)] = f"question {question.get('id') or 'Q' + str(index)}"
 
     rows = []
-    for expected in case.get("expected") or []:
-        row: Dict[str, Any] = {"id": expected["id"], "must": expected.get("must"), "pass": expected.get("pass")}
+    for expected in expected_items:
+        ident = expected["id"]
+        row: Dict[str, Any] = {"id": ident, "must": expected.get("must"), "pass": expected.get("pass")}
         at = claims_at(claims, expected, case["feature_dir"], window)
         row["claims"] = [f"{c.get('id')}:{c.get('type')}" + (f"/{c['scope']}" if c.get("scope") else "") for c in at]
         claim_ids = {str(c.get("id")) for c in at}
+        row["held_by"] = [name for name, ids in held.items() if claim_ids & ids]
 
-        raised: List[Dict[str, Any]] = []
-        held_by: List[str] = []
-        for name, probe in probes.items():
-            if not isinstance(probe, dict):
+        raised, possible = [], []
+        for candidate in probe_candidates:
+            best = probe_best.get(str(candidate.get("id")))
+            if not best or best[0] != ident:
                 continue
-            for candidate in dicts(probe.get("candidates")):
-                score, _ = score_pair(candidate, expected, window)
-                if score >= UNCERTAIN_AT:
-                    raised.append({"id": str(candidate.get("id")), "probe": name, "score": score,
-                                   "title": candidate.get("title")})
-            if claim_ids & {str(h.get("claim_id")) for h in dicts(probe.get("held"))}:
-                held_by.append(name)
-        row["raised"] = raised
-        row["held_by"] = held_by
-
+            entry = {"id": str(candidate.get("id")), "probe": candidate["_probe"], "score": best[1],
+                     "title": str(candidate.get("title") or "")[:90]}
+            (raised if best[1] >= MATCH_AT else possible).append(entry)
+        raised_ids = {r["id"] for r in raised}
         in_merge = []
-        for candidate in dicts(merged.get("candidates")) if isinstance(merged, dict) else []:
-            score, _ = score_pair(candidate, expected, window)
-            ids = {str(candidate.get("id"))} | {str(i) for i in as_list(candidate.get("merged_ids"))}
-            if score >= UNCERTAIN_AT or ids & {r["id"] for r in raised}:
+        for candidate in merged:
+            cid = str(candidate.get("id"))
+            ids = {cid} | {str(i) for i in as_list(candidate.get("merged_ids"))}
+            best = merged_best.get(cid)
+            if ids & raised_ids or (best and best[0] == ident and best[1] >= MATCH_AT):
                 rebuttal = candidate.get("rebuttal") if isinstance(candidate.get("rebuttal"), dict) else {}
-                in_merge.append({"id": str(candidate.get("id")), "status": candidate.get("status"),
+                in_merge.append({"id": cid, "ids": sorted(ids), "status": candidate.get("status"),
                                  "rebuttal": rebuttal.get("result")})
-        row["merged"] = in_merge
-        drop_reasons = {i: dropped[i] for i in ({r["id"] for r in raised} | {m["id"] for m in in_merge}) if i in dropped}
+        row.update({"raised": raised, "possible": possible, "merged": in_merge})
+        all_ids = raised_ids | {i for m in in_merge for i in m["ids"]}
+        drop_reasons = {i: dropped[i] for i in all_ids if i in dropped}
+        fates = sorted({became[i] for i in all_ids if i in became})
 
-        if expected["id"] in reported:
-            match = reported[expected["id"]]
+        def names(entries: List[Dict[str, Any]]) -> str:
+            return ", ".join(f"{e['id']} by {e['probe']} ({e['score']:.2f})" for e in entries)
+
+        if ident in reported:
+            match = reported[ident]
             row["stage"] = "reported" if match["kind"] == "finding" else "question"
             row["detail"] = f"{match['finding']} ({match['kind']})"
         elif drop_reasons:
             row["stage"] = "dropped by the arbiter"
             row["detail"] = "; ".join(f"{i}: {reason}" for i, reason in sorted(drop_reasons.items()))
+        elif fates:
+            row["stage"] = "reported in another form"
+            row["detail"] = f"{names(raised) or 'merged candidate'} became {', '.join(fates)}, which the grader did not match to {ident}"
         elif in_merge:
             row["stage"] = "lost after merging"
             row["detail"] = ", ".join(f"{m['id']} {m['status']}" + (f", rebuttal {m['rebuttal']}" if m["rebuttal"] else "")
-                                      for m in in_merge) + "; not in findings, not in dropped"
+                                      for m in in_merge) + "; not linked to a finding or question, not in dropped"
         elif raised:
             row["stage"] = "lost in merging"
-            row["detail"] = ", ".join(f"{r['id']} by {r['probe']} ({r['score']:.2f})" for r in raised)
-        elif held_by:
-            row["stage"] = "judged true by a verifier"
-            row["detail"] = f"claims {', '.join(sorted(claim_ids))} held by {' and '.join(held_by)}"
+            row["detail"] = names(raised)
+        elif possible:
+            row["stage"] = "possibly raised, check by hand"
+            row["detail"] = "; ".join(f"{e['id']} by {e['probe']} ({e['score']:.2f}): {e['title']}" for e in possible)
+        elif row["held_by"]:
+            row["stage"] = "never raised; claims on these lines marked true"
+            row["detail"] = f"{', '.join(sorted(claim_ids)[:6])} held by {' and '.join(row['held_by'])}"
         elif at:
             row["stage"] = "extracted, never raised"
-            row["detail"] = "claims " + ", ".join(row["claims"])
+            row["detail"] = "claims " + ", ".join(row["claims"][:6])
         elif claims:
             row["stage"] = "not extracted"
             row["detail"] = "no claim on the item's artifact lines"
@@ -1045,6 +1110,8 @@ def cmd_trace(args: argparse.Namespace) -> int:
             by_type[str(claim.get("type"))] = by_type.get(str(claim.get("type")), 0) + 1
         total = sum(by_type.values())
         print(f"claims: {total} (" + ", ".join(f"{k} {v}" for k, v in sorted(by_type.items())) + ")")
+        if total > 300:
+            print(f"  warning: {total} claims is more than verifiers can check with care (the playbook's ceiling is 300)")
     for name in ("a", "b"):
         probe = read_lenient(review_dir / f"probe-{name}.json")
         if isinstance(probe, dict):

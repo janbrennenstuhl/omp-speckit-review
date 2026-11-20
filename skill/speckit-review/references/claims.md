@@ -80,6 +80,8 @@ Write `claims.json` as one JSON object:
       "scope": null,
       "subject": "GET /api/orders response shape",
       "refs": ["FR-004", "US1.2"],
+      "priority": 1,
+      "also_at": [{"artifact": "tasks.md", "line": 88}],
       "note": "Example payload; new field `eta` excluded"
     }
   ]
@@ -101,20 +103,61 @@ Field rules:
   by it.
 - `refs`: requirement, story, scenario and task identifiers the statement
   carries or sits under.
+- `priority`: `1`, `2` or `3`. See "Priority".
+- `also_at`: the other places that state the same thing. See "One statement,
+  one claim".
 - `note`: optional, one line, only when the quote alone is not enough to check
   the claim.
+
+## One statement, one claim
+
+Spec Kit artifacts say the same thing many times: once as a requirement, again
+in a scenario, in an edge case, in a journey, in the plan and in a task. That
+is one claim, not six. A verifier can check a few hundred claims with care and
+not a thousand. Every duplicate takes attention from a statement that nobody
+has checked.
+
+- Record a statement once, at the place that states it most completely.
+  Prefer the requirement over the scenario, and the spec over the plan and the
+  tasks.
+- Put every other place into `also_at`, with artifact and line. Do not make a
+  second claim for it.
+- Make a second claim only when the other place says something different:
+  another value, another condition, another scope. A different wording that
+  changes the meaning is input for the semantics pass, so keep both.
+- Extract at the level of one thing that can be checked. A sentence that lists
+  five visual features as allowed is one `rule`, not five.
+
+## Priority
+
+Verifiers work through the claims in priority order and may run out of budget.
+Set the priority by what a false claim would cost and by how surely it can be
+checked.
+
+| Priority | Claims |
+|---|---|
+| `1` | An `as-is` claim that names something in the repository or shows a payload of an existing endpoint. A `cross-cutting` delta. A `verification` claim that needs a tool, an environment, a browser, a fixture or a restart. An `invariant` about existing behavior. A `rule` at a security or data-loss boundary |
+| `2` | Every other `rule`, `delta`, `invariant`, `verification` and `deferred` claim |
+| `3` | `scope` claims, and `as-is` claims about the document or the process |
 
 ## Extraction rules
 
 1. Read every artifact from the first line to the last. Do not sample.
-2. Extract every `as-is`, `invariant`, `verification` and `deferred` claim.
-   Extract every `delta` at the level of one changed thing, not one sentence.
-   Extract every `rule` that carries a requirement identifier.
-3. When the same claim appears in several places, record each place. Give them
-   the same `subject`. Repetition is input for the governance pass.
+2. Extract the `as-is`, `invariant`, `verification` and `deferred` claims, one
+   per distinct statement. Extract every `delta` at the level of one changed
+   thing, not one sentence. Extract every `rule` that carries a requirement
+   identifier.
+3. From the supporting files (`research.md`, `data-model.md`, `contracts/`,
+   `quickstart.md`, checklists), extract only what the three main artifacts do
+   not already say. Add their lines to `also_at` otherwise.
 4. Do not judge. Do not read the code. A claim that looks obviously true is
    still a claim.
-5. Do not extract pure headings, template boilerplate, or statements about how
-   the document itself is organized.
-6. Expect 60 to 250 claims for a feature with spec, plan and tasks. Far fewer
-   means you sampled. Go back.
+5. Do not extract pure headings, template boilerplate, checklist bookkeeping,
+   or statements about how the document itself is organized.
+6. Expect 80 to 200 claims for a feature with spec, plan and tasks, and never
+   more than 300. If you pass 300, you are splitting sentences or recording
+   repetitions: merge by subject and move the repetitions into `also_at`
+   before you write the file. If you have fewer than 40, you sampled: go back.
+7. Before you write the file, count the claims per priority. Priority 1 should
+   be the smaller part, usually 30 to 80 claims. If most claims are priority 1,
+   the priority tells the verifiers nothing: apply the table again.

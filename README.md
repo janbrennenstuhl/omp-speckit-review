@@ -213,16 +213,14 @@ python3 evals/eval.py summary
   reason. The skill now has to record the reason (`judge.json`, `off_reason`)
   and makes three warm-up attempts with waits. The load numbers (concurrency
   2, chunks of 16, budget 100) are starting values, not measured ones.
-- **The report limit may hide findings.** The first eval run returned exactly
-  12 findings, the limit. Candidates over the limit must now be listed under
-  `dropped`.
-- **Claims may be extracted too finely.** The first eval run listed 685 held
-  entries. Some of that is the same claim listed by both verifiers; the rest
-  suggests far more claims than the 60 to 250 the playbook expects.
-- **One eval case, no control, no holdout.** Any number from it is an anecdote.
-- **Judge thresholds are not calibrated.**
-- **Cost is unknown.** Two verifiers read a large part of the repository. Start
-  with `probes=1` and a cost cap.
+- **Too many claims.** The first eval run extracted 985 claims. One verifier
+  left 487 of them unchecked; the other marked 697 as correct. The playbook
+  now records a repeated statement once, sets a priority on each claim, and
+  has a ceiling of 300. Verifiers work in priority order and may mark a claim
+  as correct only with the line that proves it. None of this is measured yet.
+- **Findings were capped.** The first eval run returned exactly 12 findings,
+  the limit at the time. The limit is gone, and every candidate must now end
+  in a finding, a question or the `dropped` list.
 
 ## Repository layout
 
