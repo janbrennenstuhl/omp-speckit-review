@@ -291,6 +291,39 @@ class CheckoutTest(unittest.TestCase):
                 harness.CACHE = original
 
 
+class JudgeStatsTest(unittest.TestCase):
+    def write(self, tmp, content):
+        path = Path(tmp) / "judge.json"
+        path.write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
+        return path
+
+    def test_counts_failures_per_question(self):
+        log = {
+            "schema": "speckit-review/judge@1", "mode": "full", "concurrency": 2,
+            "entries": [
+                {"question": "J1", "ids": ["C1"], "ok": True, "answer": {"bool": 0.8}, "ms": 100},
+                {"question": "J1", "ids": ["C2"], "ok": True, "answer": {"bool": 0.1}, "ms": 300},
+                {"question": "J3", "ids": ["A1"], "ok": False, "error": "timeout", "ms": 3000},
+                {"question": "J3", "ids": ["A2"], "error": "timeout"},
+                "not an entry",
+            ],
+            "stopped": ["J3"],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            stats = harness.judge_stats(self.write(tmp, log))
+        self.assertEqual((stats["sent"], stats["failed"], stats["failure_rate"]), (4, 2, 0.5))
+        self.assertEqual(stats["by_question"], {"J1": {"sent": 2, "failed": 0}, "J3": {"sent": 2, "failed": 2}})
+        self.assertEqual(stats["median_ms"], 200)
+        self.assertEqual((stats["concurrency"], stats["stopped"]), (2, ["J3"]))
+
+    def test_lenient_with_missing_or_broken_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(harness.judge_stats(Path(tmp) / "judge.json"))
+            self.assertIn("error", harness.judge_stats(self.write(tmp, "{not json")))
+            self.assertIn("error", harness.judge_stats(self.write(tmp, {"entries": "none"})))
+            self.assertEqual(harness.judge_stats(self.write(tmp, []))["sent"], 0)
+
+
 class SummaryTest(unittest.TestCase):
     def test_summary_aggregates_runs_and_failures(self):
         import contextlib
@@ -356,6 +389,18 @@ class RepositoryConsistencyTest(unittest.TestCase):
         skill = (REPO / "skill" / "speckit-review" / "SKILL.md").read_text(encoding="utf-8")
         for name in agents:
             self.assertIn(f"`{name}`", skill)
+
+    def test_judge_calls_are_paced(self):
+        """Every instruction that sends a judge batch must set the concurrency."""
+        judge = (REPO / "skill" / "speckit-review" / "references" / "judge.md").read_text(encoding="utf-8")
+        self.assertIn("## Load control", judge)
+        self.assertIn("Never call `judgeBatch` without `concurrency`", judge)
+        skill = (REPO / "skill" / "speckit-review" / "SKILL.md").read_text(encoding="utf-8")
+        for argument in ("judge=full|lean|off", "judge-concurrency"):
+            self.assertIn(argument, skill)
+        self.assertIn("Load control", skill)
+        match = (REPO / "evals" / "prompts" / "match.md").read_text(encoding="utf-8")
+        self.assertIn("concurrency: 1", match)
 
     def test_vocabulary_matches_the_harness(self):
         report = (REPO / "skill" / "speckit-review" / "references" / "report.md").read_text(encoding="utf-8")

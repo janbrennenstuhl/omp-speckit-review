@@ -78,6 +78,16 @@ read the repository. So it does three bounded things: tag cross-cutting
 changes, detect duplicate findings, and check that cited lines support a
 finding. It cannot delete a finding. Uncertain answers go to the arbiter.
 
+**The judge is rationed.** The first run sent every judge question as one
+unpaced batch. omp sends up to 32 batch requests at once, a local decision
+model serves a few, and two thirds of the calls timed out. The skill now
+treats judge capacity as scarce: rules settle what they can before the judge
+is asked, states are cut short, batches are paced and chunked, failures lead
+to back-off and then to the arbiter, and a run has a budget. The judge was
+always optional for correctness, because the arbiter re-checks everything the
+judge does not settle. So giving up on the judge early costs arbiter time,
+not findings.
+
 **Roles, not models.** The skill and agents name omp roles (`reviewa`,
 `reviewb`, `slow`, `judge`, `default`). Models are set in the user's config.
 The repository stays free of model IDs and keeps working as models change.

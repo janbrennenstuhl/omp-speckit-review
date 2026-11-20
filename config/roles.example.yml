@@ -31,9 +31,21 @@ retry:
     # skill sends every candidate to the arbiter instead of asking another model.
     judge: []
 
-# If you DO configure a judge fallback chain, omp limits each judge attempt to
-# judgment.attemptTimeoutMs (default 3000 ms) before it moves to the next
-# entry. A local decision model is slower on long states; the skill keeps
-# states short, but raise the limit if judgments keep falling through.
+# Judge timeouts
+#
+# omp sends up to 32 judge requests at once from a batch unless the caller
+# sets a lower number. The skill sets it (argument judge-concurrency, default
+# 2). Two more settings decide whether a slow judge times out:
+#
+# 1. Your model server. Requests beyond its parallel slots wait in a queue,
+#    and the wait counts against every timeout. Give the server at least as
+#    many slots as judge-concurrency, or run the skill with judge-concurrency=1.
+#
+# 2. judgment.attemptTimeoutMs (default 3000 ms). omp applies it to a judge
+#    attempt ONLY while a fallback entry remains in retry.fallbackChains.judge.
+#    With the empty chain above it does not apply. If you configure a chain,
+#    raise the limit for a local model, or queued requests fall through to the
+#    next entry:
+#
 # judgment:
-#   attemptTimeoutMs: 6000
+#   attemptTimeoutMs: 15000

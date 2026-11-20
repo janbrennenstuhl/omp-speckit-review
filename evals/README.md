@@ -44,7 +44,13 @@ names the omp binary.
 | Precision | Matched and valid findings over all labelled findings. Only shown when every extra has a label |
 | Anchors | Share of findings whose artifact path, line, quote and evidence paths exist in the checkout. Needs no human |
 | Forbidden hits | On a control case: findings that report a problem the commit already fixed |
+| Judge fail | Share of judge calls that failed, from the run's `judge.json`. High values mean the judge model is overloaded |
 | Leaks | The run touched the answer key. The run does not count |
+
+Built-in configurations: `dual`, `single`, `dual-lean` (`judge=lean`) and
+`dual-nojudge` (`judge=off`). Compare `dual` with `dual-nojudge` to see what
+the judge is worth on your setup. Add your own in `evals/configs.json`, from
+`configs.example.json`.
 
 A run is not deterministic. Run each configuration at least three times and
 read the range, not one number.

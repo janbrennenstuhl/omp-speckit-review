@@ -51,6 +51,8 @@ DEFAULT_WINDOW = 6
 BUILTIN_CONFIGS = {
     "dual": {"skill_args": "probes=2", "omp_args": []},
     "single": {"skill_args": "probes=1", "omp_args": []},
+    "dual-lean": {"skill_args": "probes=2 judge=lean", "omp_args": []},
+    "dual-nojudge": {"skill_args": "probes=2 judge=off", "omp_args": []},
 }
 
 
@@ -234,6 +236,49 @@ def validate_findings(doc: Any) -> List[str]:
         if not isinstance(question, dict) or not question.get("question"):
             errors.append(f"questions[{index}]: missing 'question'")
     return errors
+
+
+def judge_stats(path: Path) -> Optional[Dict[str, Any]]:
+    """Summarize judge.json: how many states were sent and how many failed.
+
+    The file is written by a model, so read it leniently.
+    """
+    if not path.is_file():
+        return None
+    try:
+        with open(path, encoding="utf-8") as handle:
+            log = json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return {"error": "judge.json is not valid JSON"}
+    entries = log.get("entries") if isinstance(log, dict) else log
+    if not isinstance(entries, list):
+        return {"error": "judge.json has no 'entries' list"}
+    by_question: Dict[str, Dict[str, int]] = {}
+    times: List[float] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        slot = by_question.setdefault(str(entry.get("question") or "?"), {"sent": 0, "failed": 0})
+        slot["sent"] += 1
+        # An entry without 'ok' counts as answered unless it carries an error.
+        if entry.get("ok") is False or (entry.get("ok") is None and entry.get("error")):
+            slot["failed"] += 1
+        if isinstance(entry.get("ms"), (int, float)) and entry.get("ok") is not False:
+            times.append(float(entry["ms"]))
+    sent = sum(slot["sent"] for slot in by_question.values())
+    failed = sum(slot["failed"] for slot in by_question.values())
+    stats: Dict[str, Any] = {
+        "sent": sent,
+        "failed": failed,
+        "failure_rate": round(failed / sent, 3) if sent else None,
+        "by_question": by_question,
+        "median_ms": round(statistics.median(times)) if times else None,
+    }
+    if isinstance(log, dict):
+        for key in ("mode", "concurrency", "skipped", "stopped"):
+            if key in log:
+                stats[key] = log[key]
+    return stats
 
 
 def check_anchors(doc: Dict[str, Any], repo: Path) -> Dict[str, Any]:
@@ -498,6 +543,15 @@ def print_grade(result: Dict[str, Any]) -> None:
             print(f"    {error}")
     if result["degraded"]:
         print(f"  degraded: {', '.join(result['degraded'])}")
+    judge = result.get("judge")
+    if judge and "error" in judge:
+        print(f"  judge   {judge['error']}")
+    elif judge:
+        parts = ", ".join(f"{q} {v['failed']}/{v['sent']}" for q, v in sorted(judge["by_question"].items()))
+        rate = "n/a" if judge["failure_rate"] is None else f"{judge['failure_rate'] * 100:.0f}%"
+        extra = f", median {judge['median_ms']} ms" if judge.get("median_ms") is not None else ""
+        setup = f", concurrency {judge['concurrency']}" if judge.get("concurrency") is not None else ""
+        print(f"  judge   {judge['failed']}/{judge['sent']} failed ({rate}; failed/sent per question: {parts}{extra}{setup})")
     if result.get("leaks"):
         print(f"  CONTAMINATED, the run touched the answer key: {', '.join(result['leaks'])}")
 
@@ -676,6 +730,9 @@ def cmd_run(args: argparse.Namespace) -> int:
             result = {"case": case["id"], "error": "the run wrote no findings.json"}
         leaks = scan_for_leaks(case, [transcript, *out_dir.glob("*.json"), *out_dir.glob("*.md")])
         result["leaks"] = leaks
+        stats = judge_stats(out_dir / "judge.json")
+        if stats is not None:
+            result["judge"] = stats
         result["run"] = meta
         write_json(result_dir / "grade.json", result)
         if "error" in result:
@@ -738,6 +795,9 @@ def cmd_grade(args: argparse.Namespace) -> int:
     labels = read_json(labels_path) if labels_path.is_file() else {}
     result = grade(case, doc, repo=Path(args.repo) if args.repo else None,
                    overrides=overrides, labels=labels, window=args.window)
+    stats = judge_stats(findings_path.parent / "judge.json")
+    if stats is not None:
+        result["judge"] = stats
     if args.out:
         write_json(Path(args.out), result)
     if args.json:
@@ -756,15 +816,16 @@ def adjudication_input(case: Dict[str, Any], doc: Dict[str, Any], result: Dict[s
     for finding in doc.get("findings") or []:
         if finding.get("id") in open_findings:
             artifact = finding.get("artifact") or {}
+            # Short states: a local judge model slows down sharply on long input.
             findings.append({
                 "id": finding.get("id"),
-                "title": finding.get("title"),
-                "statement": finding.get("statement"),
-                "change": finding.get("change"),
+                "title": str(finding.get("title") or "")[:120],
+                "statement": str(finding.get("statement") or "")[:400],
                 "artifact": f"{artifact.get('path')}:{artifact.get('line')}",
-                "evidence_paths": [ev.get("path") for ev in finding.get("evidence") or []],
+                "evidence_paths": [ev.get("path") for ev in (finding.get("evidence") or [])[:3]],
             })
-    expected = [{"id": e["id"], "summary": e["summary"]} for e in case.get("expected") or [] if e["id"] in missed]
+    expected = [{"id": e["id"], "summary": str(e["summary"])[:300]}
+                for e in case.get("expected") or [] if e["id"] in missed]
     return {"findings": findings, "expected": expected}
 
 
@@ -820,7 +881,8 @@ def cmd_summary(args: argparse.Namespace) -> int:
         mean = statistics.mean(values)
         return f"{mean * 100:.0f}% ({min(values) * 100:.0f}-{max(values) * 100:.0f})"
 
-    header = f"{'case':<28} {'config':<10} {'runs':>4} {'failed':>6} {'must recall':>16} {'all recall':>16} {'extras':>7} {'anchors':>14} {'leaks':>5}"
+    header = (f"{'case':<28} {'config':<12} {'runs':>4} {'failed':>6} {'must recall':>16} {'all recall':>16} "
+              f"{'extras':>7} {'anchors':>14} {'judge fail':>14} {'leaks':>5}")
     print(header)
     print("-" * len(header))
     for (case_id, config), results in sorted(rows.items()):
@@ -831,8 +893,11 @@ def cmd_summary(args: argparse.Namespace) -> int:
         anchors = [r["anchors"]["rate"] for r in good if r.get("anchors") and r["anchors"]["rate"] is not None]
         leaks = sum(1 for r in results if r.get("leaks"))
         extras_text = f"{statistics.mean(extras):.1f}" if extras else "n/a"
-        print(f"{case_id:<28} {config:<10} {len(results):>4} {len(results) - len(good):>6} "
-              f"{spread(must):>16} {spread(every):>16} {extras_text:>7} {spread(anchors):>14} {leaks:>5}")
+        judge = [r["judge"]["failure_rate"] for r in results
+                 if r.get("judge") and r["judge"].get("failure_rate") is not None]
+        print(f"{case_id:<28} {config:<12} {len(results):>4} {len(results) - len(good):>6} "
+              f"{spread(must):>16} {spread(every):>16} {extras_text:>7} {spread(anchors):>14} "
+              f"{spread(judge):>14} {leaks:>5}")
     return 0
 
 
