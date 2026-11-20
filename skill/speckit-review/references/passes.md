@@ -17,9 +17,23 @@ General rules for all passes:
 - Prefer the authoritative source. For an API shape, that is the contract file
   and then the handler that writes the response, not a test fixture or the
   documentation. Name the source you used.
+- Work in priority order. Check every priority 1 claim first, across all your
+  passes. Then priority 2. Check priority 3 only if you have budget left.
+  Group claims by `subject` and check one subject at a time. A claim's
+  `also_at` places are part of it: when the places disagree, that is a
+  candidate for the semantics pass.
 - For every claim you check, record the result: `held`, `false`, `unclear`.
   A `false` claim becomes a candidate finding. An `unclear` claim becomes a
   question. A `held` claim goes to the `held` list with its evidence.
+- **`held` means you opened the evidence.** Mark a claim `held` only when you
+  read the line that makes it true, and give that `path:line`. A claim that
+  merely looks right, or that you did not get to, is `not_checked`. A long
+  `held` list without evidence is worse than a short honest one, because the
+  reader relies on it.
+- Depth before breadth. Ten claims checked to the bottom find more than a
+  hundred confirmed at a glance. The passes below describe checks that take
+  several steps: listing every consumer, running inputs through all rules,
+  reading how the harness is set up. Do them in full for priority 1.
 - Do not report something that is true for every project ("consider load",
   "add monitoring"). Report only what a named line in this repository makes
   wrong, risky or impossible.
@@ -98,6 +112,23 @@ For each cross-cutting delta:
 5. If the artifacts defer this analysis ("review must confirm the effects
    before implementation"), do the analysis now and report the result. A
    deferred check is not a check.
+
+When the change **restricts** something (a policy, a limit, an allowlist, a
+stricter validation, a new required step), its consumers are not the code that
+reads the setting. They are everything the restriction governs. Find them by
+searching for the governed thing, not for the setting:
+
+- for a rate limit, every caller of the limited endpoints, including jobs and
+  other services in the repository;
+- for an allowlist or a content policy, every place that loads or sends the
+  kind of thing the list governs, wherever in the application it is;
+- for a stricter validation, every existing writer of the value and every
+  stored value written before the change.
+
+List every one of them in the worksheet, with what the restriction does to
+it: still allowed, or now blocked. Stopping at the first few is the usual way
+this pass misses the consumer that breaks. If the search returns more than
+you can read, say so in `not_checked`; do not report the list as complete.
 
 For each invariant:
 
@@ -259,9 +290,73 @@ Write one JSON object to the path given in your task:
   ],
   "not_checked": [
     {"claim_id": "C090", "reason": "Needs a running database"}
-  ]
+  ],
+  "worksheets": {
+    "consumers": [
+      {
+        "claim_id": "C041",
+        "surface": "Retry-After header on every API response",
+        "today": {"path": "internal/http/server.go", "line": 88},
+        "consumers": [
+          {"path": "jobs/export.py", "line": 12, "effect": "breaks", "note": "treats the header as fatal"},
+          {"path": "web/src/api/client.ts", "line": 40, "effect": "unaffected", "note": "ignores it"}
+        ]
+      }
+    ],
+    "inputs": [
+      {
+        "input": "A CSV export from the 2019 desktop client, with a byte-order mark",
+        "outcomes": [{"rule": "FR-007", "result": "accept"}, {"rule": "SR-002", "result": "reject"}],
+        "conflict": true
+      }
+    ],
+    "checks": [
+      {
+        "claim_id": "C120",
+        "harness": {"path": "test/integration/conftest.py", "line": 30},
+        "available": false,
+        "missing": "the fixture starts one message broker, the check needs two regions",
+        "can_fail_on": "a message delivered twice across regions",
+        "already_covered_by": null
+      }
+    ],
+    "open_decisions": [
+      {
+        "claim_id": "C030",
+        "decided_by": {"path": "CONTRIBUTING.md", "line": 52},
+        "closable_now": true,
+        "blocks": ["T012"]
+      }
+    ]
+  }
 }
 ```
+
+### Worksheets
+
+Four passes are procedures, not lookups. Each leaves a worksheet, and the
+worksheet is how you and the reader know the procedure ran. A pass without its
+worksheet did not run: list its claims under `not_checked` and say so.
+
+| Worksheet | Pass | One entry per | Minimum |
+|---|---|---|---|
+| `consumers` | Blast radius | `cross-cutting` delta | Every consumer you found, each with its effect: `breaks`, `changes` or `unaffected`. A list with only the consumers the artifacts name is not a search |
+| `inputs` | Semantics | Realistic input | At least ten inputs when the feature has five or more rules that accept or reject something. Each with the outcome under every rule that applies. Include inputs from older tools and older data, not only the examples in the artifacts |
+| `checks` | Feasibility | Priority 1 `verification` claim | Where the harness is set up, whether it can run the check today, what the check could fail on, and whether an existing test already covers it |
+| `open_decisions` | Governance | Distinct `deferred` decision | The rule that says who decides, whether it can be closed now, and what it blocks |
+
+Fill the worksheet first, then derive candidates from it: a consumer that
+breaks, an input with a conflict, a check that is not available or cannot
+fail, a decision that can be closed now. Do not write a candidate for these
+passes that has no worksheet entry behind it.
+
+Each such entry becomes a **candidate**, not a question. This holds for an
+input whose outcome under a rule is unclear as well: when one rule decides the
+input and another does not say, the artifacts leave two readings open, and
+that is the problem to report. The second anchor is the other artifact line.
+Say what each reading builds, and which one the rest of the artifacts imply.
+Write a question only when you could not establish the worksheet entry itself,
+for example because you could not find where the harness is set up.
 
 Rules:
 
@@ -269,11 +364,15 @@ Rules:
 - Read every line number from the file. A wrong line number makes the finding
   useless to the author and fails the evidence check.
 - `quote` is the exact text of the artifact line, at most 240 characters.
-- Every `as-is`, `invariant`, `verification` and `deferred` claim and every
-  `cross-cutting` delta must end in exactly one of `candidates`, `questions`,
-  `held` or `not_checked`.
-- At most 15 candidates. If you have more, keep the ones that break existing
-  behavior or rest on a false statement, and put the rest in `questions`.
+- Every priority 1 claim must end in exactly one of `candidates`, `questions`,
+  `held` or `not_checked`, and `not_checked` needs a real reason for it. For
+  priority 2 and 3, list what you checked; claims you did not reach can go to
+  `not_checked` as one entry per priority with the reason `budget` and a
+  count: `{"claim_id": "priority-3", "reason": "budget", "count": 41}`.
+- Every `held` entry carries `evidence` with `path` and `line`.
+- At most 20 candidates. If you have more, keep the ones that break existing
+  behavior, rest on a false statement, or make a check or a task impossible,
+  and put the rest in `questions`.
 
 In rebuttal mode, write:
 

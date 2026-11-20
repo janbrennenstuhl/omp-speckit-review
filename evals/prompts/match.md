@@ -8,8 +8,11 @@ an `id` and a `summary`).
 For each entry of `findings`, decide which expected problem it reports, if any.
 Use the eval tool and the typed judge:
 
-- Call `judgeBatch` once. Use one state per finding: the finding's `title`,
-  `statement`, `change`, artifact path and line, and evidence paths.
+- Send one `judge` call with the first finding and wait for it, so the model
+  is loaded. Then call `judgeBatch` once for the rest, with
+  `{ concurrency: 1, retries: 1 }`. Never call it without `concurrency`.
+- Use one state per finding: the finding's `title`, `statement`, artifact path
+  and line, and evidence paths, exactly as the file gives them.
 - Ask one `choice` question with these instructions: "A reviewer reported the
   finding in the state. Which of the listed problems is it? Choose a problem
   only when one edit to the specification would resolve both the finding and
