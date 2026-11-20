@@ -30,8 +30,9 @@ after merging, in the probe candidate format from `passes.md`, plus:
 
 `status` is one of `agreed`, `supported`, `contested`, `refuted`. `rebuttal`
 and `judge` are `null` when that step did not run. `questions`, `held` and
-`not_checked` are the union of both probes' lists; a claim one probe found
-`held` and the other raised as a candidate stays a candidate.
+`not_checked` are the union of both probes' lists, with one entry per claim:
+a claim both probes found `held` is listed once, and a claim one probe found
+`held` and the other raised as a candidate stays a candidate only.
 
 ## Arbitration
 
@@ -43,13 +44,32 @@ and `judge` are `null` when that step did not run. `questions`, `held` and
    - **Narrow** it when part is real. Rewrite the statement to the true part.
    - **Drop** it when it is wrong. Record it under `dropped` with the reason
      and the `path:line` that shows it. Never drop without a reason.
+     "Wrong" means the collision is disproved: the cited lines do not say what
+     the candidate says, or other code handles the case. A candidate that says
+     the artifacts build more than is needed is not disproved by showing that
+     the existing behavior is fine. If you disagree with such a candidate on
+     judgment, not on fact, keep it as a `proposed` finding with your
+     objection as the `alternative`, or turn it into a question. Do not drop
+     it.
    - **Merge** duplicates. Keep the more specific statement and all evidence.
 3. Candidates marked `agreed` or `supported` are kept unless you see a reason
    in the repository to drop them. Spot-check at least three of them.
-4. Turn a candidate into a question when the collision depends on something
-   only the author or a maintainer knows.
-5. Set severity and bucket for each finding.
-6. Decide the verdict.
+4. Read the probes' worksheets: the `worksheets` object in `probe-a.json` and
+   `probe-b.json` in the run directory (`passes.md`, "Worksheets"). They can hold a
+   problem that no candidate was written for: a consumer marked `breaks`, an
+   input marked `conflict`, a check that is not available or has nothing it
+   could fail on, a decision marked `closable_now`. Check each such entry in
+   the repository and make a finding of your own when it holds. If a probe
+   left a worksheet empty, name that pass in the report header as not run.
+5. Turn a candidate into a question only when you cannot tell from the
+   repository whether the colliding case can occur at all. A collision that
+   depends on configuration, deployment or data is still a finding when the
+   repository allows or documents the case: a setting that accepts the value,
+   an example in a contract, a test that uses it. State the condition in the
+   finding ("when the upload bucket is in another region, ...") and keep
+   the severity the collision has when the condition holds.
+6. Set severity and bucket for each finding.
+7. Decide the verdict.
 
 ### Severity
 
@@ -116,6 +136,7 @@ is the formal definition.
       "alternative": "The main other option, or null.",
       "provenance": {
         "found_by": ["a", "b"],
+        "candidate_ids": ["A3", "B7"],
         "rebuttal": "agreed",
         "judge": {"support": "supports", "confidence": 0.91}
       }
@@ -126,7 +147,8 @@ is the formal definition.
       "id": "Q1",
       "artifact": {"path": "specs/123-example/spec.md", "line": 120, "quote": "exact words"},
       "question": "One sentence.",
-      "why": "What was checked and why it did not settle the matter."
+      "why": "What was checked and why it did not settle the matter.",
+      "candidate_ids": ["B5"]
     }
   ],
   "held": [
@@ -146,15 +168,26 @@ Rules:
 
 - Number findings `F1`, `F2`, ... in report order: by severity, then by pass in
   the order of `passes.md`, then by artifact line.
-- `provenance.found_by`: `a`, `b` or `arbiter`. `provenance.rebuttal`: one of
-  `agreed`, `upheld`, `narrowed`, `refuted`, `none`. `provenance.judge` is
-  `null` when the judge did not run.
+- `provenance.found_by`: `a`, `b` or `arbiter`. `provenance.candidate_ids`:
+  the ids of every candidate this finding was made from, as they appear in
+  `candidates.json` and the probe files; empty for a finding of your own.
+  `provenance.rebuttal`: one of `agreed`, `upheld`, `narrowed`, `refuted`,
+  `none`. `provenance.judge` is `null` when the judge did not run.
+- **Every candidate has exactly one fate.** Each id in `candidates.json` must
+  appear in one finding's `candidate_ids`, in one question's `candidate_ids`,
+  or under `dropped`. Check this before you write the file. A candidate that
+  vanishes cannot be reviewed by anyone.
 - Every path is relative to the repository root. Every line number is read
   from the file.
 - A finding always has at least one `evidence` entry. If you cannot give one,
   it is a question.
-- At most 12 findings. If more survive, keep all `blocker` and `major`
-  findings and fold `minor` findings with the same cause into one.
+- `held` and `not_checked` hold each claim once. `stats.held` counts claims,
+  not entries from two verifiers. Keep a `held` entry only when it carries
+  evidence with `path` and `line`; move the others to `not_checked` with the
+  reason `no evidence given`.
+- There is no limit on findings. Keep every finding that survives your
+  check. Merge findings with the same cause into one; that is the only reason
+  to reduce the number. The report shows the less severe ones in short form.
 
 ## report.md
 
@@ -181,6 +214,14 @@ Feature `<feature_dir>` at `<head, 8 characters>` · passes: <list> · verifiers
 <bucket> · found by <a, b> · <rebuttal>
 
 ### F2 · ...
+
+### Minor
+
+<Write blocker and major findings in the full form above. Write the first
+five minor findings in full as well. Write any further minor finding as one
+line:>
+
+- **F14** `<artifact path>:<line>` <title>. Evidence: `<path>:<line>`. Change: <change>
 
 ## Questions
 

@@ -55,7 +55,16 @@
         "pictureUrl",
         "Content-Security-Policy"
       ],
-      "source": "https://github.com/zalando-incubator/agentic-identity-broker/pull/510#discussion_r4632019967"
+      "source": "https://github.com/zalando-incubator/agentic-identity-broker/pull/510#discussion_r4632019967",
+      "must_mention": [
+        "pictureUrl",
+        "AppLayout",
+        "user avatar",
+        "user's avatar",
+        "user picture",
+        "user's picture",
+        "profile picture"
+      ]
     },
     {
       "id": "G2",
@@ -104,6 +113,18 @@
         {
           "path": "specs/20261118-224349-configure-service-icons/plan.md",
           "line": 58
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/tasks.md",
+          "line": 31
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/tasks.md",
+          "line": 80
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/tasks.md",
+          "line": 104
         }
       ],
       "evidence": [
@@ -130,7 +151,12 @@
         "PermissionSetCard",
         "unnecessary"
       ],
-      "source": "https://github.com/zalando-incubator/agentic-identity-broker/pull/510#discussion_r4632042688"
+      "source": "https://github.com/zalando-incubator/agentic-identity-broker/pull/510#discussion_r4632042688",
+      "must_mention": [
+        "available_services",
+        "AvailableService",
+        "ThirdpartyService"
+      ]
     },
     {
       "id": "G4",
@@ -238,6 +264,14 @@
         {
           "path": "specs/20261118-224349-configure-service-icons/spec.md",
           "line": 409
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/contracts/service-icons.md",
+          "line": 41
+        },
+        {
+          "path": "specs/20261118-224349-configure-service-icons/spec.md",
+          "line": 86
         }
       ],
       "evidence": [
@@ -253,7 +287,12 @@
         "SR-005",
         "export"
       ],
-      "source": "https://github.com/zalando-incubator/agentic-identity-broker/pull/510#discussion_r4632043520"
+      "source": "https://github.com/zalando-incubator/agentic-identity-broker/pull/510#discussion_r4632043520",
+      "must_mention": [
+        "DOCTYPE",
+        "document type",
+        "DTD"
+      ]
     },
     {
       "id": "G8",

@@ -5,24 +5,32 @@
 # installed skill. Nothing outside the omp agent directory is touched.
 #
 # Usage:
-#   ./install.sh [--copy] [--dir <omp agent dir>] [--dry-run]
+#   ./install.sh [--copy] [--force] [--dir <omp agent dir>] [--dry-run]
 #   ./install.sh --uninstall [--dir <omp agent dir>] [--dry-run]
+#
+#   --copy     copy the files instead of linking them
+#   --force    replace a real file or directory that is in the way; it is
+#              moved to <omp agent dir>/.speckit-review-backup/, not deleted
+#   --dir      the omp agent directory (default: asked from omp, else ~/.omp/agent)
+#   --dry-run  show what would happen
 
 set -euo pipefail
 
 usage() {
-  sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mode="link"
 action="install"
+force=0
 dry_run=0
 agent_dir=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --copy) mode="copy" ;;
+    --force) force=1 ;;
     --uninstall) action="uninstall" ;;
     --dry-run) dry_run=1 ;;
     --dir)
@@ -69,35 +77,65 @@ run() {
   fi
 }
 
-# Refuse to replace anything this script did not create: a real directory or
-# file, or a symlink that points outside this repository.
-is_ours() {
-  local path="$1"
-  [ -L "$path" ] || return 1
-  case "$(readlink "$path")" in
-    "$repo_root"/*) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
-# A copy made by --copy carries a marker file, so a later run can replace it.
+# What may be replaced without asking:
+#   - a link, wherever it points. A link holds no content, so nothing is lost.
+#     This covers a link left behind by another clone or worktree of this
+#     repository.
+#   - a copy made by --copy. It carries a marker file.
+# A real file or directory without the marker is the user's. It is replaced
+# only with --force, and then it is moved to a backup directory.
 is_copy() {
   local path="$1"
   [ -f "$path/.speckit-review-copy" ] || [ -f "$path.speckit-review-copy" ]
 }
 
-place() {
-  local src="$1" dst="$2"
-  if [ -e "$dst" ] || [ -L "$dst" ]; then
-    if is_ours "$dst"; then
-      run rm "$dst"
-    elif is_copy "$dst"; then
-      run rm -rf "$dst" "$dst.speckit-review-copy"
-    else
-      echo "error: $dst exists and was not installed by this script. Move it away and run again." >&2
-      exit 1
-    fi
+describe() {
+  local path="$1"
+  if [ -L "$path" ]; then
+    echo "a link to $(readlink "$path")"
+  elif [ -d "$path" ]; then
+    echo "a directory"
+  else
+    echo "a file"
   fi
+}
+
+# Backups go outside skills/ and agents/. A backup left inside them would be
+# discovered by omp as a second skill or agent with the same name.
+backup_root="$agent_dir/.speckit-review-backup/$(date +%Y%m%d-%H%M%S)"
+
+clear_destination() {
+  local dst="$1" kind="$2"
+  if [ ! -e "$dst" ] && [ ! -L "$dst" ]; then
+    return 0
+  fi
+  if [ -L "$dst" ]; then
+    case "$(readlink "$dst")" in
+      "$repo_root"/*) ;;
+      *) echo "note: replacing $dst, which was $(describe "$dst")" ;;
+    esac
+    run rm "$dst"
+  elif is_copy "$dst"; then
+    run rm -rf "$dst" "$dst.speckit-review-copy"
+  elif [ "$force" -eq 1 ]; then
+    run mkdir -p "$backup_root/$kind"
+    run mv "$dst" "$backup_root/$kind/"
+    echo "note: moved the existing $(basename "$dst") to $backup_root/$kind/"
+  else
+    {
+      echo "error: $dst is in the way."
+      echo "  It is $(describe "$dst"), and this script did not create it."
+      echo "  It is probably an earlier manual copy of the skill."
+      echo "  To replace it, run:  $0 --force"
+      echo "  That moves it to $agent_dir/.speckit-review-backup/ and installs the link."
+    } >&2
+    exit 1
+  fi
+}
+
+place() {
+  local src="$1" dst="$2" kind="$3"
+  clear_destination "$dst" "$kind"
   if [ "$mode" = "link" ]; then
     run ln -s "$src" "$dst"
   elif [ -d "$src" ]; then
@@ -111,14 +149,14 @@ place() {
 
 remove() {
   local dst="$1"
-  if is_ours "$dst"; then
+  if [ -L "$dst" ]; then
     run rm "$dst"
     echo "removed $dst"
   elif is_copy "$dst"; then
     run rm -rf "$dst" "$dst.speckit-review-copy"
     echo "removed $dst"
-  elif [ -e "$dst" ] || [ -L "$dst" ]; then
-    echo "kept $dst (not installed by this script)"
+  elif [ -e "$dst" ]; then
+    echo "kept $dst ($(describe "$dst") that this script did not create)"
   fi
 }
 
@@ -131,10 +169,10 @@ if [ "$action" = "uninstall" ]; then
 fi
 
 run mkdir -p "$agent_dir/skills" "$agents_dst"
-place "$skill_src" "$skill_dst"
+place "$skill_src" "$skill_dst" skills
 echo "skill  -> $skill_dst"
 for src in "$agents_src"/*.md; do
-  place "$src" "$agents_dst/$(basename "$src")"
+  place "$src" "$agents_dst/$(basename "$src")" agents
   echo "agent  -> $agents_dst/$(basename "$src")"
 done
 

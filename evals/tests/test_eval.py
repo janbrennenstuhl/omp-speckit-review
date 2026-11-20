@@ -89,6 +89,56 @@ class MatchingTest(unittest.TestCase):
         score, _ = harness.score_pair(finding, make_case()["expected"][0])
         self.assertLess(score, harness.MATCH_AT)
 
+    def test_keywords_match_from_a_word_boundary(self):
+        expected = dict(make_case()["expected"][0], keywords=["eta", "export"])
+        inside = make_finding("F1", "x.md", 1, "y.py", "the beta flag is exported twice")
+        self.assertEqual(harness.score_pair(inside, expected)[1]["keywords"], 0.5)
+
+    def test_an_artifact_is_not_evidence_for_itself(self):
+        expected = {"id": "G1", "artifact": [{"path": "specs/001-demo/spec.md", "line": 400}],
+                    "evidence": [{"path": "specs/001-demo/spec.md", "line": 380}], "keywords": ["doctype"]}
+        neighbour = make_finding("B7", "specs/001-demo/spec.md", 399, "specs/001-demo/spec.md", "full replacement semantics")
+        score, parts = harness.score_pair(neighbour, expected)
+        self.assertEqual(parts["evidence"], 0.0)
+        self.assertLess(score, harness.MATCH_AT)
+
+    def test_must_mention_blocks_a_neighbouring_problem(self):
+        """Same line, same evidence file, most keywords, but another problem."""
+        expected = {"id": "G1", "artifact": [{"path": "specs/001-demo/spec.md", "line": 40}],
+                    "evidence": [{"path": "web/Layout.tsx", "line": 9}],
+                    "keywords": ["policy", "image", "blocked"], "must_mention": ["profile picture", "Layout"]}
+        other = make_finding("F4", "specs/001-demo/spec.md", 40, "web/Card.tsx",
+                             "the image policy means a remote logo is blocked")
+        same = make_finding("F1", "specs/001-demo/spec.md", 40, "web/Card.tsx",
+                            "the image policy means the profile picture is blocked")
+        score, parts = harness.score_pair(other, expected)
+        self.assertEqual(parts["must_mention"], 0.0)
+        self.assertLess(score, harness.UNCERTAIN_AT)
+        self.assertGreaterEqual(harness.score_pair(same, expected)[0], harness.MATCH_AT)
+        case = make_case(expected=[dict(expected, must=True, **{"pass": "blast-radius"}, summary="s")])
+        result = harness.grade(case, make_doc([other]))
+        self.assertEqual(result["missed"], ["G1"])
+        self.assertEqual(result["uncertain"], [])      # not a candidate for a second look
+        self.assertEqual(result["extras"], ["F4"])     # but still listed, with its title
+        bad = dict(case["expected"][0], must_mention=[])
+        self.assertTrue(any("must_mention" in e for e in harness.validate_case(make_case(expected=[bad]))[0]))
+
+    def test_a_nearby_line_alone_is_not_uncertain(self):
+        case = make_case()
+        beside = make_finding("F1", "specs/001-demo/spec.md", 41, "unrelated/file.py", "a different matter")
+        worded = make_finding("F2", "specs/001-demo/plan.md", 3, "unrelated/file.py", "the rate limit and the export")
+        result = harness.grade(case, make_doc([beside, worded]))
+        self.assertEqual(result["uncertain"], [])   # F1: line only. F2: words only, score 0.30
+        # Shares the evidence file and one of two keywords (the file name): 0.40.
+        shares_file = make_finding("F3", "specs/001-demo/plan.md", 3, "jobs/export.py", "a limit applies")
+        result = harness.grade(case, make_doc([shares_file]))
+        self.assertEqual([u["finding"] for u in result["uncertain"]], ["F3"])
+
+    def test_matches_carry_the_title_for_confirmation(self):
+        case = make_case()
+        doc = make_doc([make_finding("F1", "specs/001-demo/spec.md", 41, "jobs/export.py", "rate limit header breaks export")])
+        self.assertEqual(harness.grade(case, doc)["matches"][0]["title"], "rate limit header breaks export")
+
     def test_line_range_and_window(self):
         expected = make_case()["expected"][1]
         near = make_finding("F1", "specs/001-demo/spec.md", 89, "api/openapi.yaml", "x")
@@ -194,12 +244,18 @@ class AnchorTest(unittest.TestCase):
             (repo / "api.py").write_text("a\nb\nc\n", encoding="utf-8")
             good = make_finding("F1", "specs/spec.md", 3, "api.py", "t")
             good["artifact"]["quote"] = "The service MUST return the total ... all orders."
+            held = [{"claim_id": "C1", "evidence": {"path": "api.py", "line": 2}},
+                    {"claim_id": "C2", "evidence": {"path": "api.py", "line": 99}},
+                    {"claim_id": "C3"}]
             bad_line = make_finding("F2", "specs/spec.md", 99, "api.py", "t")
             bad_path = make_finding("F3", "specs/spec.md", 3, "missing.py", "t")
             bad_quote = make_finding("F4", "specs/spec.md", 3, "api.py", "t")
             bad_quote["artifact"]["quote"] = "The service MUST return nothing at all"
             escape = make_finding("F5", "../outside.md", 1, "api.py", "t")
-            result = harness.check_anchors(make_doc([good, bad_line, bad_path, bad_quote, escape]), repo)
+            doc = make_doc([good, bad_line, bad_path, bad_quote, escape])
+            doc["held"] = held
+            result = harness.check_anchors(doc, repo)
+            self.assertEqual(result["held"], {"entries": 3, "with_valid_evidence": 1, "rate": 0.333})
             self.assertEqual(result["checked"], 5)
             self.assertEqual(result["valid"], 1)
             self.assertEqual({p["finding"] for p in result["problems"]}, {"F2", "F3", "F4", "F5"})
@@ -292,6 +348,300 @@ class CheckoutTest(unittest.TestCase):
                 harness.CACHE = original
 
 
+class JudgeStatsTest(unittest.TestCase):
+    def write(self, tmp, content):
+        path = Path(tmp) / "judge.json"
+        path.write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
+        return path
+
+    def test_counts_failures_per_question(self):
+        log = {
+            "schema": "speckit-review/judge@1", "mode": "full", "concurrency": 2,
+            "entries": [
+                {"question": "J1", "ids": ["C1"], "ok": True, "answer": {"bool": 0.8}, "ms": 100},
+                {"question": "J1", "ids": ["C2"], "ok": True, "answer": {"bool": 0.1}, "ms": 300},
+                {"question": "J3", "ids": ["A1"], "ok": False, "error": "timeout", "ms": 3000},
+                {"question": "J3", "ids": ["A2"], "error": "timeout"},
+                "not an entry",
+            ],
+            "stopped": ["J3"],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            stats = harness.judge_stats(self.write(tmp, log))
+        self.assertEqual((stats["sent"], stats["failed"], stats["failure_rate"]), (4, 2, 0.5))
+        self.assertEqual(stats["by_question"], {"J1": {"sent": 2, "failed": 0}, "J3": {"sent": 2, "failed": 2}})
+        self.assertEqual(stats["median_ms"], 200)
+        self.assertEqual((stats["concurrency"], stats["stopped"]), (2, ["J3"]))
+
+    def test_lenient_with_missing_or_broken_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(harness.judge_stats(Path(tmp) / "judge.json"))
+            self.assertIn("error", harness.judge_stats(self.write(tmp, "{not json")))
+            self.assertIn("error", harness.judge_stats(self.write(tmp, {"entries": "none"})))
+            self.assertEqual(harness.judge_stats(self.write(tmp, []))["sent"], 0)
+
+
+class TraceTest(unittest.TestCase):
+    """Each expected item must be traced to the last stage that still had it."""
+
+    def expected(self, ident, line, evidence, keywords):
+        return {"id": ident, "must": True, "pass": "ground-truth", "summary": ident,
+                "artifact": [{"path": "specs/001-demo/spec.md", "line": line}],
+                "evidence": [{"path": evidence, "line": 1}], "keywords": keywords}
+
+    def test_stages(self):
+        case = make_case(expected=[
+            self.expected("G1", 10, "a.py", ["alpha"]),   # reported
+            self.expected("G2", 50, "b.py", ["beta"]),    # dropped by the arbiter
+            self.expected("G3", 90, "c.py", ["gamma"]),   # raised by a probe, lost in merging
+            self.expected("G4", 130, "d.py", ["delta"]),  # claim held by a verifier
+            self.expected("G5", 170, "e.py", ["epsilon"]),  # extracted, never raised
+            self.expected("G6", 210, "f.py", ["zeta"]),   # not extracted
+            self.expected("G7", 250, "g.py", ["eta"]),    # merged, then missing without a drop record
+        ])
+
+        def cand(ident, line, evidence, word):
+            return make_finding(ident, "specs/001-demo/spec.md", line, evidence, f"{word} problem")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            harness.write_json(run / "claims.json", {"claims": [
+                {"id": "C001", "artifact": "spec.md", "line": 10, "type": "as-is"},
+                {"id": "C002", "artifact": "spec.md", "line": 50, "type": "delta", "scope": "cross-cutting"},
+                {"id": "C003", "artifact": "specs/001-demo/spec.md", "line": 90, "type": "rule"},
+                {"id": "C004", "artifact": "spec.md", "line": 131, "type": "as-is"},
+                {"id": "C005", "artifact": "spec.md", "line": 168, "end_line": 172, "type": "verification"},
+                {"id": "C007", "artifact": "spec.md", "line": 250, "type": "rule"},
+                {"id": "C099", "artifact": "plan.md", "line": 210, "type": "as-is"},
+            ]})
+            harness.write_json(run / "probe-a.json", {
+                "candidates": [cand("A1", 10, "a.py", "alpha"), cand("A2", 50, "b.py", "beta"),
+                               cand("A3", 90, "c.py", "gamma"), cand("A7", 250, "g.py", "eta")],
+                "held": [{"claim_id": "C004"}]})
+            harness.write_json(run / "probe-b.json", {"candidates": [], "held": [{"claim_id": "C004"}]})
+            merged_a2 = dict(cand("A2", 50, "b.py", "beta"), status="refuted", rebuttal={"result": "refuted"})
+            merged_a7 = dict(cand("A7", 250, "g.py", "eta"), status="contested")
+            harness.write_json(run / "candidates.json", {"candidates": [merged_a2, merged_a7]})
+            doc = make_doc([dict(cand("F1", 10, "a.py", "alpha"))])
+            doc["dropped"] = [{"candidate_id": "A2", "reason": "handled at b.py:9"}]
+            harness.write_json(run / "findings.json", doc)
+
+            rows = {row["id"]: row for row in harness.trace(case, run)}
+            self.assertEqual({k: v["stage"] for k, v in rows.items()}, {
+                "G1": "reported",
+                "G2": "dropped by the arbiter",
+                "G3": "lost in merging",
+                "G4": "never raised; claims on these lines marked true",
+                "G5": "extracted, never raised",
+                "G6": "not extracted",
+                "G7": "lost after merging",
+            })
+            self.assertIn("handled at b.py:9", rows["G2"]["detail"])
+            self.assertEqual(rows["G2"]["claims"], ["C002:delta/cross-cutting"])
+            self.assertEqual(rows["G4"]["held_by"], ["a", "b"])
+            self.assertEqual(harness.main(["trace", "-", str(run)]), 2)  # unknown case: clean error
+
+    def test_a_candidate_counts_for_one_item_only(self):
+        """A candidate on a neighbouring line must not be blamed for another item's loss."""
+        case = make_case(expected=[
+            self.expected("G1", 100, "a.py", ["alpha"]),
+            self.expected("G2", 103, "b.py", ["beta"]),   # three lines from G1, never raised
+            self.expected("G3", 300, "c.py", ["gamma"]),  # only a weak, line-only candidate
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            harness.write_json(run / "claims.json", {"claims": [
+                {"id": "C1", "artifact": "spec.md", "line": 100, "type": "rule"},
+                {"id": "C2", "artifact": "spec.md", "line": 103, "type": "rule"},
+                {"id": "C3", "artifact": "spec.md", "line": 300, "type": "rule"}]})
+            about_g1 = make_finding("B5", "specs/001-demo/spec.md", 101, "a.py", "alpha problem")
+            near_g3 = make_finding("B7", "specs/001-demo/spec.md", 299, "zzz.py", "something else entirely")
+            harness.write_json(run / "probe-b.json", {"candidates": [about_g1, near_g3], "held": []})
+            harness.write_json(run / "candidates.json", {"candidates": [about_g1, near_g3]})
+            doc = make_doc([])
+            doc["dropped"] = [{"candidate_id": "B5", "reason": "existing behavior"},
+                              {"candidate_id": "B7", "reason": "not a defect"}]
+            harness.write_json(run / "findings.json", doc)
+            rows = {row["id"]: row for row in harness.trace(case, run)}
+        self.assertEqual(rows["G1"]["stage"], "dropped by the arbiter")
+        self.assertEqual(rows["G2"]["stage"], "extracted, never raised")
+        self.assertEqual(rows["G3"]["stage"], "possibly raised, check by hand")
+        self.assertIn("something else entirely", rows["G3"]["detail"])
+
+    def test_content_decides_between_two_items_not_the_line(self):
+        """A candidate anchored beside item G2 but about item G1 belongs to G1."""
+        g1 = self.expected("G1", 10, "card.tsx", ["catalog", "permission"])
+        g2 = self.expected("G2", 200, "suite_test.go", ["visual", "compare"])
+        case = make_case(expected=[g1, g2])
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            candidate = make_finding("B5", "specs/001-demo/spec.md", 201, "card.tsx",
+                                     "catalog metadata does not make permission-set services visible")
+            harness.write_json(run / "probe-b.json", {"candidates": [candidate]})
+            doc = make_doc([])
+            doc["dropped"] = [{"candidate_id": "B5", "reason": "existing behavior, see Q5"}]
+            harness.write_json(run / "findings.json", doc)
+            rows = {row["id"]: row for row in harness.trace(case, run)}
+        self.assertEqual(rows["G1"]["stage"], "dropped by the arbiter")
+        self.assertEqual(rows["G2"]["stage"], "unknown")
+
+    def test_weak_matches_show_their_fate(self):
+        case = make_case(expected=[self.expected("G1", 10, "a.py", ["alpha"])])
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            weak = make_finding("B7", "specs/001-demo/spec.md", 11, "other.py", "an unrelated matter")
+            harness.write_json(run / "probe-b.json", {"candidates": [weak]})
+            doc = make_doc([])
+            doc["dropped"] = [{"candidate_id": "B7", "reason": "existing semantics"}]
+            harness.write_json(run / "findings.json", doc)
+            row = harness.trace(case, run)[0]
+        self.assertEqual(row["stage"], "possibly raised, check by hand")
+        self.assertIn("an unrelated matter -> dropped: existing semantics", row["detail"])
+
+    def test_candidate_links_show_what_a_candidate_became(self):
+        case = make_case(expected=[self.expected("G1", 10, "a.py", ["alpha"])])
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            candidate = make_finding("A1", "specs/001-demo/spec.md", 10, "a.py", "alpha problem")
+            harness.write_json(run / "probe-a.json", {"candidates": [candidate]})
+            harness.write_json(run / "candidates.json", {"candidates": [dict(candidate, status="contested")]})
+            doc = make_doc([], questions=[{"id": "Q5", "question": "Is the extra scope needed?", "why": "open",
+                                           "artifact": {"path": "specs/001-demo/plan.md", "line": 3},
+                                           "candidate_ids": ["A1"]}])
+            harness.write_json(run / "findings.json", doc)
+            row = harness.trace(case, run)[0]
+        self.assertEqual(row["stage"], "reported in another form")
+        self.assertIn("question Q5", row["detail"])
+
+    def test_item_detail_follows_one_item_through_the_stages(self):
+        case = make_case(expected=[self.expected("G1", 10, "a.py", ["alpha", "header"])])
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            harness.write_json(run / "claims.json", {"claims": [
+                {"id": "C001", "artifact": "spec.md", "line": 10, "type": "delta", "scope": "cross-cutting",
+                 "priority": 1, "quote": "Add the alpha header to every response"}]})
+            candidate = make_finding("A1", "specs/001-demo/spec.md", 10, "a.py", "alpha header breaks the job")
+            harness.write_json(run / "probe-a.json", {
+                "candidates": [candidate],
+                "questions": [{"artifact": {"path": "specs/001-demo/spec.md", "line": 300}, "question": "unrelated?"}],
+                "worksheets": {"consumers": [
+                    {"claim_id": "C001", "surface": "alpha header", "consumers": [{"path": "a.py", "effect": "breaks"}]},
+                    {"claim_id": "C900", "surface": "something else", "consumers": []}]}})
+            harness.write_json(run / "candidates.json", {"candidates": [dict(
+                candidate, found_by=["a"], status="contested",
+                rebuttal={"result": "narrowed", "statement": "only when the job runs"},
+                judge={"support": "partial", "confidence": 0.6})]})
+            doc = make_doc([], questions=[{"id": "Q5", "question": "Does the alpha header reach the job?",
+                                           "why": "depends on deployment", "candidate_ids": ["A1"],
+                                           "artifact": {"path": "specs/001-demo/spec.md", "line": 10}}])
+            harness.write_json(run / "findings.json", doc)
+            text = "\n".join(harness.item_detail(case, run, "G1"))
+            with self.assertRaises(harness.EvalError):
+                harness.item_detail(case, run, "G9")
+        for expected in ("C001 delta/cross-cutting p1", "candidate A1 (", "worksheet consumers:", "status contested",
+                         "rebuttal narrowed: only when the job runs", "judge {", "Q5 question from ['A1']",
+                         "depends on deployment"):
+            self.assertIn(expected, text)
+        self.assertNotIn("unrelated?", text)
+        self.assertNotIn("something else", text)
+
+    def test_trace_survives_missing_and_broken_files(self):
+        case = make_case()
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            (run / "claims.json").write_text("{broken", encoding="utf-8")
+            (run / "probe-a.json").write_text("[1, 2]", encoding="utf-8")
+            rows = harness.trace(case, run)
+            self.assertEqual([row["stage"] for row in rows], ["unknown", "unknown"])
+
+
+class RunRecordTest(unittest.TestCase):
+    def test_grade_reports_unique_held_dropped_and_extras(self):
+        case = make_case()
+        doc = make_doc([make_finding("F1", "specs/001-demo/tasks.md", 9, "ci/build.yml", "a task needs a missing tool",
+                                     provenance={"found_by": ["a", "b"]})])
+        doc["held"] = [{"claim_id": "C1"}, {"claim_id": "C1"}, {"claim_id": "C2"}]
+        doc["dropped"] = [{"candidate_id": "B9", "reason": "over the limit"}]
+        result = harness.grade(case, doc)
+        self.assertEqual((result["counts"]["held"], result["counts"]["held_claims"], result["counts"]["dropped"]), (3, 2, 1))
+        self.assertEqual(result["extras_detail"][0]["title"], "a task needs a missing tool")
+        self.assertEqual(result["extras_detail"][0]["found_by"], ["a", "b"])
+
+    def test_judge_not_used_is_explained(self):
+        import contextlib
+        import io
+        case = make_case()
+        with tempfile.TemporaryDirectory() as tmp:
+            review = Path(tmp)
+            harness.write_json(review / "judge.json", {
+                "mode": "off", "concurrency": 2, "off_reason": None,
+                "entries": [{"question": "warmup", "ok": False, "error": "connection refused"},
+                            {"question": "warmup", "ok": False, "error": "connection refused"}]})
+            harness.write_json(review / "run.json", {"degraded": ["judge"],
+                                                     "degraded_reasons": {"judge": "warm-up failed"}})
+            result = harness.grade(case, make_doc([]))
+            harness.attach_run_files(result, review)
+            self.assertEqual(result["judge"]["sent"], 0)
+            self.assertEqual(result["judge"]["warmup"], {"sent": 2, "failed": 2})
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                harness.print_grade(result)
+        self.assertIn("judge   not used: warm-up failed (connection refused)", out.getvalue())
+        self.assertIn("judge: warm-up failed", out.getvalue())
+
+
+class CalibrationTest(unittest.TestCase):
+    def test_times_since_batch_start_are_not_reported_as_latency(self):
+        entries = [{"question": "J2", "ids": [f"A{i}", f"B{i}"], "ok": True, "answer": {"bool": 0.1}, "ms": 500 * i}
+                   for i in range(1, 9)]
+        entries += [{"question": "J2", "ids": ["A9", "B9"], "ok": True, "answer": {"bool": 0.1}, "ms": 600}]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "judge.json"
+            harness.write_json(path, {"entries": entries})
+            stats = harness.judge_stats(path)
+            self.assertEqual(stats["timing"], "since_batch_start")
+            self.assertIsNone(stats["median_ms"])
+            self.assertEqual(stats["total_ms"], 4600)  # 4000 for the first batch, 600 for the second
+            harness.write_json(path, {"timing": "per_call", "entries": entries})
+            self.assertEqual(harness.judge_stats(path)["median_ms"], 2000)
+
+    def test_judge_answers_are_set_beside_the_arbiter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            harness.write_json(run / "claims.json", {"claims": [
+                {"id": f"C{i}", "subject": f"subject {i}", "quote": f"statement {i}"} for i in range(1, 6)]})
+            harness.write_json(run / "probe-a.json", {"candidates": [
+                {"id": "A1", "title": "kept although judged unrelated", "claim_ids": ["C1"]},
+                {"id": "A2", "title": "dropped"}, {"id": "A3", "title": "same as B3"}]})
+            harness.write_json(run / "probe-b.json", {"candidates": [{"id": "B3", "title": "same as A3"},
+                                                                    {"id": "B4", "title": "another"}]})
+            harness.write_json(run / "candidates.json", {"candidates": [
+                {"id": "A1"}, {"id": "A2"}, {"id": "A3", "merged_ids": ["A3", "B3"]}, {"id": "B4"}]})
+            doc = make_doc([
+                dict(make_finding("F1", "s.md", 1, "a.py", "x"), provenance={"candidate_ids": ["A1"]}),
+                dict(make_finding("F2", "s.md", 2, "b.py", "y"), provenance={"candidate_ids": ["A3", "B3"]}),
+                dict(make_finding("F3", "s.md", 3, "c.py", "z"), provenance={"candidate_ids": ["B4"]})])
+            doc["dropped"] = [{"candidate_id": "A2", "reason": "wrong"}]
+            harness.write_json(run / "findings.json", doc)
+
+            def j3(cid, choice, supports, unrelated):
+                return {"question": "J3", "ids": [cid], "ok": True, "answer": {
+                    "choice": choice, "probabilities": {"supports": supports, "unrelated": unrelated}}}
+            harness.write_json(run / "judge.json", {"entries": (
+                [{"question": "J1", "ids": [f"C{i}"], "ok": True, "answer": {"bool": 0.4 + i / 10}} for i in range(1, 6)]
+                + [{"question": "J2", "ids": ["A3", "B3"], "ok": True, "answer": {"bool": 0.2}},
+                   {"question": "J2", "ids": ["A1", "B4"], "ok": True, "answer": {"bool": 0.1}}]
+                + [j3("A1", "unrelated", 0.05, 0.85), j3("A2", "supports", 0.9, 0.02)])})
+            text = "\n".join(harness.judge_calibration(run))
+        self.assertIn("5 asked, 5 at or above 0.35", text)
+        self.assertIn("the judge separates nothing here", text)
+        self.assertIn("C1 [A1] subject 1: statement 1", text)
+        self.assertIn("judge says separate (<=0.30)  run ended with: different 1, same 1", text)
+        self.assertIn("judge says unrelated  arbiter made it: finding 1", text)
+        self.assertIn("judge says supports   arbiter made it: dropped 1", text)
+        self.assertIn("1 candidates the judge called unrelated became findings", text)
+
+
 class SummaryTest(unittest.TestCase):
     def test_summary_aggregates_runs_and_failures(self):
         import contextlib
@@ -357,6 +707,33 @@ class RepositoryConsistencyTest(unittest.TestCase):
         skill = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
         for name in agents:
             self.assertIn(f"`{name}`", skill)
+
+    def test_eval_prompt_does_not_forbid_the_judge(self):
+        """'Do not use the network' once made the lead switch the judge off."""
+        prompt = (REPO / "evals" / "prompts" / "run.md").read_text(encoding="utf-8").lower()
+        self.assertNotIn("do not use the network", prompt)
+        self.assertNotIn("offline", prompt)
+        self.assertIn("judgebatch", prompt)
+
+    def test_probe_output_example_has_every_worksheet(self):
+        passes = (SKILL_DIR / "references" / "passes.md").read_text(encoding="utf-8")
+        blocks = [json.loads(b) for b in re.findall(r"```json\n(.*?)\n```", passes, re.S)]
+        probe = next(b for b in blocks if b.get("schema") == "speckit-review/probe@1")
+        self.assertEqual(sorted(probe["worksheets"]), ["checks", "consumers", "inputs", "open_decisions"])
+        for name in probe["worksheets"]:
+            self.assertIn(f"| `{name}` |", passes)
+
+    def test_judge_calls_are_paced(self):
+        """Every instruction that sends a judge batch must set the concurrency."""
+        judge = (SKILL_DIR / "references" / "judge.md").read_text(encoding="utf-8")
+        self.assertIn("## Load control", judge)
+        self.assertIn("Never call `judgeBatch` without `concurrency`", judge)
+        skill = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+        for argument in ("judge=lean|full|off", "judge-concurrency"):
+            self.assertIn(argument, skill)
+        self.assertIn("Load control", skill)
+        match = (REPO / "evals" / "prompts" / "match.md").read_text(encoding="utf-8")
+        self.assertIn("concurrency: 1", match)
 
     def test_vocabulary_matches_the_harness(self):
         report = (SKILL_DIR / "references" / "report.md").read_text(encoding="utf-8")
