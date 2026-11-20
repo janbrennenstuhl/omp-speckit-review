@@ -63,20 +63,43 @@ Three rules hold throughout:
 
 ## Install
 
-Requires omp, git and bash. The eval harness also needs Python 3.9+.
+Requires omp and git. The eval harness also needs Python 3.9+.
+
+There are two parts. The **omp plugin** holds the skill and the four agents
+and is installed once per user. The **Spec Kit extension** is optional. It
+adds a command and a hook to a Spec Kit project.
+
+### The omp plugin
 
 ```sh
 git clone https://github.com/jbspeakr/speckit-review
-cd speckit-review
-./install.sh
+omp plugin link ./speckit-review
 ```
 
-This symlinks the skill into `~/.omp/agent/skills/speckit-review` and the four
-agents into `~/.omp/agent/agents/`, so `git pull` updates them. Options:
-`--copy` copies instead of linking, `--dir <path>` targets another omp agent
-directory or profile, `--uninstall` removes what the script installed,
-`--dry-run` shows what would happen. The script never replaces a file it did
-not install.
+`omp plugin link` links the clone into omp's plugin directory, so `git pull`
+updates the plugin. omp loads `skills/` and `agents/` from it. Check the
+result with `omp plugin list`. Remove it with `omp plugin uninstall
+speckit-review`.
+
+Without the plugin system, `./install.sh` links the skill and agents into
+`~/.omp/agent/` instead. Options: `--copy`, `--dir <path>` (another omp agent
+directory or profile), `--uninstall`, `--dry-run`. Use the plugin or the
+script, not both: two copies of the skill make omp rename one of them.
+
+### The Spec Kit extension (optional)
+
+In a Spec Kit project that uses the omp integration
+(`specify integration install omp`):
+
+```sh
+specify extension add --dev <path to the clone>/extension
+```
+
+This adds `/speckit.spec-review.run` and registers an **optional**
+`after_tasks` hook. When `/speckit.tasks` finishes, Spec Kit offers the
+review, and you decide. It does not run unasked, because it is expensive.
+Decline and run `/speckit.spec-review.run` later in a fresh session if you
+want a clean context. The command passes its arguments to the skill.
 
 ## Configure the model roles
 
@@ -125,8 +148,13 @@ The review adapts to what exists. With only `spec.md` it runs intent, ground
 truth, semantics and governance. Blast radius gets better with `plan.md`, and
 feasibility needs `plan.md` or `tasks.md`.
 
-A good place in the cycle: after `speckit-analyze` is clean and before you
-open the spec pull request.
+With the Spec Kit extension, use `/speckit.spec-review.run` with the same
+arguments.
+
+A good place in the cycle: after `/speckit.tasks`, when all three artifacts
+exist, and before you open the spec pull request. The extension's hook offers
+it at that point. The review does not repeat `speckit-analyze`, so the two
+can run in either order.
 
 ### Output
 
@@ -171,9 +199,18 @@ python3 evals/eval.py summary
   the omp documentation, not from a run:
   - custom role aliases in agent frontmatter (`model: "@reviewa, @slow"`);
   - `skill://speckit-review/references/...` paths read from inside a subagent;
-  - whether omp follows the symlinked agent files (use `./install.sh --copy` if not);
+  - `omp plugin link` of this repository. The omp source shows that a linked
+    package with an `omp` field in `package.json` contributes `skills/` and
+    `agents/`, and keeps the agents' `model` selectors. It was read, not run;
+  - whether omp follows the symlinked agent files of `install.sh` (use
+    `./install.sh --copy` if not);
   - the `judge` and `judgeBatch` calls in the eval tool with your judge model;
   - the headless flags the harness uses: `-p --mode json --no-session --max-cost`.
+- **The Spec Kit extension has not been installed.** The tests check
+  `extension/extension.yml` against the rules of Spec Kit's manifest validator,
+  but `specify extension add --dev` has not been run. Not checked: that the
+  command lands in `.omp/commands/`, that the hook prompt appears after
+  `/speckit.tasks`, and that the command can read `skill://speckit-review`.
 - **One eval case, no control, no holdout.** Any number from it is an anecdote.
 - **Judge thresholds are not calibrated.**
 - **Cost is unknown.** Two verifiers read a large part of the repository. Start
@@ -182,12 +219,14 @@ python3 evals/eval.py summary
 ## Repository layout
 
 ```
-skill/speckit-review/   SKILL.md and references/ (claims, passes, judge, report)
+package.json            omp plugin manifest
+skills/speckit-review/  SKILL.md and references/ (claims, passes, judge, report)
 agents/                 spec-claims, spec-probe-a, spec-probe-b, spec-arbiter
+extension/              Spec Kit extension: one command and the after_tasks hook
 config/                 example model roles
 evals/                  harness, cases, schema, tests
 docs/design.md          why it is built this way, and what is next
-install.sh
+install.sh              fallback installer without the plugin system
 ```
 
 ## License

@@ -54,7 +54,7 @@ if [ -z "$agent_dir" ]; then
   agent_dir="${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}"
 fi
 
-skill_src="$repo_root/skill/speckit-review"
+skill_src="$repo_root/skills/speckit-review"
 skill_dst="$agent_dir/skills/speckit-review"
 agents_src="$repo_root/agents"
 agents_dst="$agent_dir/agents"

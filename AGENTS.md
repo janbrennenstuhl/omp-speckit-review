@@ -1,16 +1,19 @@
 # speckit-review: agent context
 
-This repository holds a review skill for oh-my-pi (omp), four omp agent
-definitions, and an eval harness. Read `README.md` for what it does and
+This repository is an oh-my-pi (omp) plugin: a review skill and four omp
+agent definitions. It also holds a Spec Kit extension that triggers the
+review, and an eval harness. Read `README.md` for what it does and
 `docs/design.md` for why.
 
 ## Layout
 
 | Path | Content | Rule |
 |---|---|---|
-| `skill/speckit-review/SKILL.md` | The lead's playbook | Keep it short; detail belongs in `references/` |
-| `skill/speckit-review/references/` | `claims.md`, `passes.md`, `judge.md`, `report.md` | The single source of the instructions |
+| `package.json` | omp plugin manifest | Keep the `omp` field. Same version as `extension/extension.yml` |
+| `skills/speckit-review/SKILL.md` | The lead's playbook | Keep it short; detail belongs in `references/` |
+| `skills/speckit-review/references/` | `claims.md`, `passes.md`, `judge.md`, `report.md` | The single source of the instructions |
 | `agents/` | Thin omp agent definitions | Name, role and a few lines; no instructions that belong in a reference |
+| `extension/` | Spec Kit extension: `extension.yml`, `commands/run.md` | The command only calls the skill. The hook stays optional |
 | `config/roles.example.yml` | Example model roles | Placeholders only, never a real model ID |
 | `evals/eval.py` | The harness | Python 3.9+, standard library only |
 | `evals/cases/` | Pinned cases with expected findings | Every item verified against the repository at `head` |
@@ -31,6 +34,10 @@ definitions, and an eval harness. Read `README.md` for what it does and
    runtime. When you confirm or disprove an item under "Known gaps" in the
    README, update that list.
 6. Write documentation in plain, short sentences.
+7. **Keep the repository root a clean plugin root.** omp loads `commands/`,
+   `hooks/`, `tools/`, `rules/`, `prompts/` and `.mcp.json` from it, and a
+   root `plugin.json` changes which loader reads the skills. Do not add them
+   there. A test enforces this.
 
 ## Checks
 

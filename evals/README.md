@@ -162,7 +162,7 @@ should become `must: false` or be removed.
 
 ## Calibrating the judge
 
-The thresholds in `skill/speckit-review/references/judge.md` are starting
+The thresholds in `skills/speckit-review/references/judge.md` are starting
 values. To set them from data:
 
 1. Collect `judge.json` from the review directories of several runs. It

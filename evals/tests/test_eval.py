@@ -13,6 +13,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+SKILL_DIR = REPO / "skills" / "speckit-review"
 sys.path.insert(0, str(REPO / "evals"))
 
 import eval as harness  # noqa: E402  (the module is named after its command)
@@ -334,11 +335,11 @@ class RepositoryConsistencyTest(unittest.TestCase):
         return fields, match.group(2)
 
     def test_skill_frontmatter(self):
-        fields, body = self.frontmatter(REPO / "skill" / "speckit-review" / "SKILL.md")
+        fields, body = self.frontmatter(SKILL_DIR / "SKILL.md")
         self.assertEqual(fields["name"], "speckit-review")
         self.assertTrue(fields["description"])
         for reference in re.findall(r"references/([a-z-]+\.md)", body):
-            self.assertTrue((REPO / "skill" / "speckit-review" / "references" / reference).is_file(), reference)
+            self.assertTrue((SKILL_DIR / "references" / reference).is_file(), reference)
 
     def test_agents(self):
         agents = {}
@@ -349,16 +350,16 @@ class RepositoryConsistencyTest(unittest.TestCase):
             self.assertTrue(fields["model"].startswith('"@'), f"{path}: quote role aliases in YAML")
             agents[path.stem] = body
             for reference in re.findall(r"skill://speckit-review/references/([a-z-]+\.md)", body):
-                self.assertTrue((REPO / "skill" / "speckit-review" / "references" / reference).is_file(), reference)
+                self.assertTrue((SKILL_DIR / "references" / reference).is_file(), reference)
         self.assertEqual(set(agents), {"spec-claims", "spec-probe-a", "spec-probe-b", "spec-arbiter"})
         self.assertEqual(agents["spec-probe-a"], agents["spec-probe-b"],
                          "the two probes must share one set of instructions; only name and model differ")
-        skill = (REPO / "skill" / "speckit-review" / "SKILL.md").read_text(encoding="utf-8")
+        skill = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
         for name in agents:
             self.assertIn(f"`{name}`", skill)
 
     def test_vocabulary_matches_the_harness(self):
-        report = (REPO / "skill" / "speckit-review" / "references" / "report.md").read_text(encoding="utf-8")
+        report = (SKILL_DIR / "references" / "report.md").read_text(encoding="utf-8")
         for word in harness.SEVERITIES + harness.BUCKETS + harness.VERDICTS:
             self.assertIn(f"`{word}`", report)
         schema = json.loads((REPO / "evals" / "schema" / "findings.schema.json").read_text(encoding="utf-8"))
@@ -369,7 +370,7 @@ class RepositoryConsistencyTest(unittest.TestCase):
         self.assertEqual(schema["properties"]["verdict"]["enum"], harness.VERDICTS)
 
     def test_report_example_passes_validation(self):
-        report = (REPO / "skill" / "speckit-review" / "references" / "report.md").read_text(encoding="utf-8")
+        report = (SKILL_DIR / "references" / "report.md").read_text(encoding="utf-8")
         blocks = re.findall(r"```json\n(.*?)\n```", report, re.S)
         examples = [json.loads(b) for b in blocks if '"speckit-review/findings@1"' in b]
         self.assertEqual(len(examples), 1)
@@ -379,7 +380,8 @@ class RepositoryConsistencyTest(unittest.TestCase):
         """Guard against tuning the playbook to the answer key."""
         skill_text = " ".join(
             p.read_text(encoding="utf-8").lower()
-            for p in list((REPO / "skill").rglob("*.md")) + list((REPO / "agents").glob("*.md")))
+            for p in list(SKILL_DIR.rglob("*.md")) + list((REPO / "agents").glob("*.md"))
+            + list((REPO / "extension").rglob("*.md")))
         for path in (REPO / "evals" / "cases").glob("*/case.json"):
             case = json.loads(path.read_text(encoding="utf-8"))
             for item in (case.get("expected") or []) + (case.get("forbidden") or []):
@@ -388,6 +390,68 @@ class RepositoryConsistencyTest(unittest.TestCase):
                     if name in ("spec.md", "plan.md", "tasks.md", "research.md", "constitution.md", "openapi.yaml"):
                         continue
                     self.assertNotIn(name, skill_text, f"skill text names {name} from case {case['id']}")
+
+
+class PackagingTest(unittest.TestCase):
+    """The omp plugin and the Spec Kit extension must stay loadable and in step."""
+
+    EXTENSION = REPO / "extension"
+
+    @staticmethod
+    def yaml_scalars(text: str, key: str):
+        """Values of `key: "value"` lines. Enough for the flat manifest here; no YAML parser."""
+        return re.findall(rf'^\s*-?\s*{key}:\s*"?([^"\n#]*?)"?\s*(?:#.*)?$', text, re.M)
+
+    def test_omp_plugin_manifest(self):
+        package = json.loads((REPO / "package.json").read_text(encoding="utf-8"))
+        self.assertEqual(package["name"], "speckit-review")
+        self.assertRegex(package["version"], r"^\d+\.\d+\.\d+$")
+        # omp skips a package without an `omp` (or legacy `pi`) field.
+        self.assertIsInstance(package.get("omp"), dict)
+        for entry in package["files"]:
+            self.assertTrue((REPO / entry).exists(), entry)
+
+    def test_omp_plugin_layout(self):
+        # omp discovers skills/<name>/SKILL.md and agents/*.md in a plugin root.
+        self.assertEqual([p.name for p in (REPO / "skills").iterdir()], ["speckit-review"])
+        # omp also loads these from a plugin root. The Spec Kit command must not
+        # become an omp command, and a root plugin.json would hand the skills to
+        # another loader.
+        for name in ("commands", "hooks", "tools", "rules", "prompts", ".mcp.json", "mcp.json", "plugin.json"):
+            self.assertFalse((REPO / name).exists(), f"{name} at the repository root changes what omp loads")
+
+    def test_speckit_extension_manifest(self):
+        text = (self.EXTENSION / "extension.yml").read_text(encoding="utf-8")
+        self.assertEqual(self.yaml_scalars(text, "schema_version"), ["1.0"])
+        (ext_id,) = self.yaml_scalars(text, "id")
+        self.assertRegex(ext_id, r"^[a-z0-9-]+$")
+        (version,) = self.yaml_scalars(text, "version")
+        package = json.loads((REPO / "package.json").read_text(encoding="utf-8"))
+        self.assertEqual(version, package["version"], "bump the plugin and the extension together")
+        (description,) = [d for d in self.yaml_scalars(text, "description") if "omp plugin" in d]
+        self.assertLess(len(description), 200)
+        self.assertEqual(self.yaml_scalars(text, "effect"), ["read-only"])
+        self.assertTrue(self.yaml_scalars(text, "speckit_version"))
+
+        commands = [n for n in self.yaml_scalars(text, "name") if n.startswith("speckit.")]
+        self.assertEqual(commands, [f"speckit.{ext_id}.run"])
+        for name in commands:
+            self.assertRegex(name, rf"^speckit\.{re.escape(ext_id)}\.[a-z0-9-]+$")
+        for path in self.yaml_scalars(text, "file"):
+            self.assertTrue((self.EXTENSION / path).is_file(), path)
+
+        hooks = re.search(r"^hooks:\n((?:[ #].*\n|\n)*)", text, re.M).group(1)
+        self.assertEqual(re.findall(r"^  ([a-z_]+):", hooks, re.M), ["after_tasks"])
+        self.assertEqual(self.yaml_scalars(hooks, "command"), commands)
+        self.assertEqual(self.yaml_scalars(hooks, "optional"), ["true"], "the review is too costly to run unasked")
+        self.assertEqual(self.yaml_scalars(hooks, "condition"), [], "the command templates skip hooks with a condition")
+
+    def test_speckit_command_is_a_thin_shim(self):
+        fields, body = RepositoryConsistencyTest.frontmatter(self.EXTENSION / "commands" / "run.md")
+        self.assertTrue(fields["description"])
+        self.assertIn("$ARGUMENTS", body)
+        self.assertIn("skill://speckit-review", body)
+        self.assertLess(len(body.splitlines()), 40, "instructions belong in the skill, not the command")
 
 
 if __name__ == "__main__":
