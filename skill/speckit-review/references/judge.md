@@ -30,9 +30,19 @@ The `judge` argument selects how much the judge is used:
 
 | Mode | Questions asked |
 |---|---|
-| `full` (default) | J1, J2, J3 |
-| `lean` | J1 and J2. They have short states. Every candidate goes to the arbiter as `contested` |
+| `lean` (default) | J2 only. Every candidate goes to the arbiter as `contested` |
+| `full` | J1, J2 and J3. J1 and J3 are experimental |
 | `off` | None. Same as a missing `judge` role |
+
+J2 is the default because it is the one question where a decision model's
+answers have agreed with the rest of the review: the two candidates are short,
+and "same problem or not" needs nothing else. J1 and J3 ask the judge about
+things it cannot see. Whether a change is cross-cutting depends on the
+repository, and whether evidence supports a finding depends on more code than
+fits in a short state. In the one run measured so far, J1 put every claim it
+was asked about above its threshold, and J3 called most candidates unrelated
+that the arbiter then confirmed in the repository. Use `full` to measure
+them, not to rely on them.
 
 ### Pacing
 
@@ -110,7 +120,7 @@ limit or the budget.
 
 ## J1. Is this change cross-cutting?
 
-Used in step 3.
+Used in step 3, in mode `full` only.
 
 **Without the judge:** a `delta` the extractor already tagged `cross-cutting`
 stays `cross-cutting`. The judge can only add the tag, so asking again gains

@@ -101,6 +101,32 @@ class MatchingTest(unittest.TestCase):
         self.assertEqual(parts["evidence"], 0.0)
         self.assertLess(score, harness.MATCH_AT)
 
+    def test_must_mention_blocks_a_neighbouring_problem(self):
+        """Same line, same evidence file, most keywords, but another problem."""
+        expected = {"id": "G1", "artifact": [{"path": "specs/001-demo/spec.md", "line": 40}],
+                    "evidence": [{"path": "web/Layout.tsx", "line": 9}],
+                    "keywords": ["policy", "image", "blocked"], "must_mention": ["profile picture", "Layout"]}
+        other = make_finding("F4", "specs/001-demo/spec.md", 40, "web/Card.tsx",
+                             "the image policy means a remote logo is blocked")
+        same = make_finding("F1", "specs/001-demo/spec.md", 40, "web/Card.tsx",
+                            "the image policy means the profile picture is blocked")
+        score, parts = harness.score_pair(other, expected)
+        self.assertEqual(parts["must_mention"], 0.0)
+        self.assertLess(score, harness.MATCH_AT)
+        self.assertGreaterEqual(score, harness.UNCERTAIN_AT)  # still shown to a human
+        self.assertGreaterEqual(harness.score_pair(same, expected)[0], harness.MATCH_AT)
+        case = make_case(expected=[dict(expected, must=True, **{"pass": "blast-radius"}, summary="s")])
+        result = harness.grade(case, make_doc([other]))
+        self.assertEqual(result["missed"], ["G1"])
+        self.assertEqual([u["finding"] for u in result["uncertain"]], ["F4"])
+        bad = dict(case["expected"][0], must_mention=[])
+        self.assertTrue(any("must_mention" in e for e in harness.validate_case(make_case(expected=[bad]))[0]))
+
+    def test_matches_carry_the_title_for_confirmation(self):
+        case = make_case()
+        doc = make_doc([make_finding("F1", "specs/001-demo/spec.md", 41, "jobs/export.py", "rate limit header breaks export")])
+        self.assertEqual(harness.grade(case, doc)["matches"][0]["title"], "rate limit header breaks export")
+
     def test_line_range_and_window(self):
         expected = make_case()["expected"][1]
         near = make_finding("F1", "specs/001-demo/spec.md", 89, "api/openapi.yaml", "x")
@@ -691,7 +717,7 @@ class RepositoryConsistencyTest(unittest.TestCase):
         self.assertIn("## Load control", judge)
         self.assertIn("Never call `judgeBatch` without `concurrency`", judge)
         skill = (REPO / "skill" / "speckit-review" / "SKILL.md").read_text(encoding="utf-8")
-        for argument in ("judge=full|lean|off", "judge-concurrency"):
+        for argument in ("judge=lean|full|off", "judge-concurrency"):
             self.assertIn(argument, skill)
         self.assertIn("Load control", skill)
         match = (REPO / "evals" / "prompts" / "match.md").read_text(encoding="utf-8")

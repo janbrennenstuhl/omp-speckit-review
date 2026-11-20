@@ -113,6 +113,23 @@ For each cross-cutting delta:
    before implementation"), do the analysis now and report the result. A
    deferred check is not a check.
 
+When the change **restricts** something (a policy, a limit, an allowlist, a
+stricter validation, a new required step), its consumers are not the code that
+reads the setting. They are everything the restriction governs. Find them by
+searching for the governed thing, not for the setting:
+
+- for a rate limit, every caller of the limited endpoints, including jobs and
+  other services in the repository;
+- for an allowlist or a content policy, every place that loads or sends the
+  kind of thing the list governs, wherever in the application it is;
+- for a stricter validation, every existing writer of the value and every
+  stored value written before the change.
+
+List every one of them in the worksheet, with what the restriction does to
+it: still allowed, or now blocked. Stopping at the first few is the usual way
+this pass misses the consumer that breaks. If the search returns more than
+you can read, say so in `not_checked`; do not report the list as complete.
+
 For each invariant:
 
 1. Find the deltas that touch the same subject.
@@ -332,6 +349,14 @@ Fill the worksheet first, then derive candidates from it: a consumer that
 breaks, an input with a conflict, a check that is not available or cannot
 fail, a decision that can be closed now. Do not write a candidate for these
 passes that has no worksheet entry behind it.
+
+Each such entry becomes a **candidate**, not a question. This holds for an
+input whose outcome under a rule is unclear as well: when one rule decides the
+input and another does not say, the artifacts leave two readings open, and
+that is the problem to report. The second anchor is the other artifact line.
+Say what each reading builds, and which one the rest of the artifacts imply.
+Write a question only when you could not establish the worksheet entry itself,
+for example because you could not find where the harness is set up.
 
 Rules:
 

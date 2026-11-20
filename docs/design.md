@@ -71,12 +71,18 @@ sent to the other with the task to disprove it from the repository. A rebuttal
 needs a `path:line` as well. This filters confident mistakes better than
 counting votes, and it costs little because the question is narrow.
 
-**The judge decides, it never discovers.** omp's `judge` role runs typed
-judgments with probabilities, often on a small local decision model. Such a
-model is fast and cheap on short inputs and weak on long ones, and it cannot
-read the repository. So it does three bounded things: tag cross-cutting
-changes, detect duplicate findings, and check that cited lines support a
-finding. It cannot delete a finding. Uncertain answers go to the arbiter.
+**The judge decides, it never discovers, and by default it decides one
+thing.** omp's `judge` role runs typed judgments with probabilities, often on
+a small local decision model. Such a model is fast and cheap on short inputs,
+weak on long ones, and it cannot read the repository. The design started with
+three jobs for it: tag cross-cutting changes, detect duplicate findings, and
+check that cited lines support a finding. One measured run, with the judge's
+answers set beside the arbiter's decisions, kept one of them. Duplicate
+detection worked: both inputs are short and nothing else is needed to answer.
+The other two ask about the repository, which the judge does not see: it
+called every change cross-cutting, and it called most confirmed findings
+unrelated to their evidence. They remain as an experimental mode. The judge
+cannot delete a finding in any mode, and uncertain answers go to the arbiter.
 
 **The judge is rationed.** The first run sent every judge question as one
 unpaced batch. omp sends up to 32 batch requests at once, a local decision

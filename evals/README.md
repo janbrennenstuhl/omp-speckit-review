@@ -48,9 +48,9 @@ names the omp binary.
 | Judge fail | Share of judge calls that failed, from the run's `judge.json`. High values mean the judge model is overloaded |
 | Leaks | The run touched the answer key. The run does not count |
 
-Built-in configurations: `dual`, `single`, `dual-lean` (`judge=lean`) and
-`dual-nojudge` (`judge=off`). Compare `dual` with `dual-nojudge` to see what
-the judge is worth on your setup. Add your own in `evals/configs.json`, from
+Built-in configurations: `dual`, `single`, `dual-fulljudge` (`judge=full`)
+and `dual-nojudge` (`judge=off`). Compare `dual` with `dual-nojudge` to see
+what the judge is worth on your setup. Add your own in `evals/configs.json`, from
 `configs.example.json`.
 
 A run is not deterministic. Run each configuration at least three times and
@@ -93,6 +93,12 @@ same stage loses items across several runs or cases.
 the artifact anchor (same file and within six lines), a shared evidence file,
 and the item's keywords. A match needs two signals; the line alone or the
 words alone are not enough.
+
+**Confirm the matches.** `grade` prints every match with the finding's title.
+Read them. Two different problems can share a line, an evidence file and most
+of their words, and the matcher will pair them. A wrong match goes into
+`matches.json` as `"F17": null`. Do not quote a recall number from matches
+nobody has read.
 
 Scores between 0.35 and 0.55 are reported as `uncertain` and count as
 unmatched. Two ways to settle them:
@@ -147,6 +153,7 @@ Each `expected` item:
 | `artifact` | One or more `{path, line, end_line?}` anchors. List every place the artifacts state the thing |
 | `evidence` | The repository lines that collide with it |
 | `keywords` | Three to six terms a correct finding will contain, such as identifiers and field names |
+| `must_mention` | Optional. Terms of which a finding must contain at least one to be about this item. Use it when another problem shares the item's lines and vocabulary. Without one of the terms a pair is never matched automatically; it is listed as uncertain |
 | `source` | Link to the human's comment |
 
 ## Adding a case
@@ -234,7 +241,7 @@ later numbers have something to stand against.
 | Date | Case | Config | Runs | Must recall | All recall | Findings | Extras | Anchors | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-11-20 | `aib-510-service-icons` | `dual` | 1 | 3/6 | 4/8 | 12 | 8, one verified valid | 12/12 | Judge off: the harness prompt forbade "the network". 985 claims; verifier A left 487 unchecked. Findings capped at 12. G3 raised by verifier B, turned into a question by the arbiter. G4, G5, G7 raised by neither verifier |
-| 2026-11-20 | `aib-510-service-icons` | `dual` | 1 | 4/6 (5/6 with questions) | 6/8 | 19 | not labelled | 19/19 | After the claim, worksheet and judge changes. 223 claims; held 148/148 cite a real line; worksheets filled by both verifiers. Judge: 46 calls, none failed, about 39 s in total. G1 came out as a question, not a finding. G7 raised by neither verifier. 34.7 minutes. Recall read from the trace |
+| 2026-11-20 | `aib-510-service-icons` | `dual` | 1 | 3/6 (4/6 with questions) | 5/8 | 19 | 4 verified valid, rest not labelled | 19/19 | After the claim, worksheet and judge changes. Matches read by hand: G2, G4, G5, G6, G8 as findings; G7 as a question with the same input the reviewer named; G1 not found (the verifiers listed other consumers of the policy, not the one that breaks); G3 not confirmed. 223 claims; held 148/148 cite a real line; judge 46 calls, none failed, about 39 s. 34.7 minutes |
 
 The two rows are not a before-and-after measurement. Each is one run, several
 things changed between them, and the playbook was changed after reading the

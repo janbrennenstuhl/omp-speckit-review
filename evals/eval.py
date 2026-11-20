@@ -53,7 +53,7 @@ DEFAULT_WINDOW = 6
 BUILTIN_CONFIGS = {
     "dual": {"skill_args": "probes=2", "omp_args": []},
     "single": {"skill_args": "probes=1", "omp_args": []},
-    "dual-lean": {"skill_args": "probes=2 judge=lean", "omp_args": []},
+    "dual-fulljudge": {"skill_args": "probes=2 judge=full", "omp_args": []},
     "dual-nojudge": {"skill_args": "probes=2 judge=off", "omp_args": []},
 }
 
@@ -179,6 +179,10 @@ def validate_case(case: Dict[str, Any]) -> Tuple[List[str], List[str]]:
                     (warnings if draft else errors).append(f"{where}: not verified against the repository yet")
             if not item.get("keywords"):
                 warnings.append(f"{where}: no 'keywords'; matching will rely on line anchors and evidence paths")
+            required = item.get("must_mention")
+            if required is not None and not (isinstance(required, list) and required
+                                             and all(isinstance(k, str) and k for k in required)):
+                errors.append(f"{where}: 'must_mention' must be a non-empty list of terms")
 
     if case.get("control") and case.get("expected"):
         warnings.append("a control case normally has no 'expected' items, only 'forbidden' ones")
@@ -449,7 +453,17 @@ def score_pair(item: Dict[str, Any], expected: Dict[str, Any], window: int = DEF
     keyword = (hits / len(keywords)) if keywords else 0.0
 
     score = W_ANCHOR * anchor + W_EVIDENCE * evidence + W_KEYWORDS * keyword
-    return round(score, 3), {"anchor": anchor, "evidence": evidence, "keywords": round(keyword, 3)}
+    parts = {"anchor": anchor, "evidence": evidence, "keywords": round(keyword, 3)}
+    # 'must_mention' lists terms without which a finding cannot be about this
+    # item. Two different problems often share a line and half the vocabulary.
+    # Without one of the terms the pair is never matched automatically; it can
+    # still show up as uncertain, for a judge or a human.
+    required = [norm_text(k) for k in expected.get("must_mention") or [] if k]
+    if required:
+        parts["must_mention"] = 1.0 if any(re.search(r"(?<![a-z0-9])" + re.escape(k), text) for k in required) else 0.0
+        if not parts["must_mention"]:
+            score = min(score, MATCH_AT - 0.01)
+    return round(score, 3), parts
 
 
 def best_matches(items: List[Dict[str, Any]], targets: List[Dict[str, Any]], window: int,
@@ -503,10 +517,14 @@ def grade(case: Dict[str, Any], doc: Dict[str, Any], repo: Optional[Path] = None
 
     f_matches, f_uncertain, f_unmatched = best_matches(findings, expected, window, overrides)
     q_matches, _q_uncertain, _ = best_matches(questions, expected, window, overrides)
+    title_of = {str(f.get("id")): str(f.get("title") or "") for f in findings}
+    title_of.update({str(q.get("id")): str(q.get("question") or "") for q in questions})
     for match in f_matches:
         match["kind"] = "finding"
     for match in q_matches:
         match["kind"] = "question"
+    for match in f_matches + q_matches:
+        match["title"] = title_of.get(match["finding"], "")[:90]
 
     found = {m["expected"] for m in f_matches}
     found_q = {m["expected"] for m in q_matches} - found
@@ -594,9 +612,11 @@ def print_grade(result: Dict[str, Any]) -> None:
     print(f"  recall  must {result['found']['must']}/{result['expected']['must']} ({pct(recall['must'])}) · "
           f"all {result['found']['all']}/{result['expected']['all']} ({pct(recall['all'])}) · "
           f"with questions {pct(recall['with_questions'])}")
+    if result["matches"]:
+        print("  matches, confirm each by its title; correct a wrong one in matches.json:")
     for match in result["matches"]:
         score = "override" if match["score"] is None else f"{match['score']:.2f}"
-        print(f"    {match['expected']} <- {match['finding']} ({match['kind']}, {score})")
+        print(f"    {match['expected']} <- {match['finding']} ({match['kind']}, {score}): {match.get('title', '')}")
     if result["missed"]:
         print(f"  missed  {', '.join(result['missed'])}")
     if result["uncertain"]:

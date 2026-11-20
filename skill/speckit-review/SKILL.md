@@ -16,14 +16,14 @@ detection, no terminology drift between the artifacts.
 
 ## Arguments
 
-`/skill:speckit-review [feature-dir] [base=<commit>] [probes=1|2] [judge=full|lean|off] [judge-concurrency=<n>] [passes=<list>] [focus="<text>"] [out=<dir>]`
+`/skill:speckit-review [feature-dir] [base=<commit>] [probes=1|2] [judge=lean|full|off] [judge-concurrency=<n>] [passes=<list>] [focus="<text>"] [out=<dir>]`
 
 | Argument | Default | Meaning |
 |---|---|---|
 | `feature-dir` | resolved, see step 1 | The Spec Kit feature directory |
 | `base` | merge base with the default branch | The commit that holds the existing behavior |
 | `probes` | `2` | Number of independent verifiers. `1` skips the second model and the cross-examination |
-| `judge` | `full` | How much the typed judge is used. `lean` asks only the two questions with short states. `off` asks none |
+| `judge` | `lean` | How much the typed judge is used. `lean` asks it only whether two candidates are the same problem. `full` adds two experimental questions. `off` asks none |
 | `judge-concurrency` | `2` | Judge requests sent at the same time. Use `1` for a slow local model |
 | `passes` | all that apply | Comma-separated subset of `intent,ground-truth,blast-radius,semantics,feasibility,governance` |
 | `focus` | none | An area the user wants examined first. It adds attention. It never removes a pass or lowers a standard |
@@ -103,19 +103,19 @@ If the task tool or the agent is not available, do the extraction yourself from
 
 ### 3. Route the claims
 
-Read `references/judge.md`: first "Load control", then section J1. The load
-rules apply to every judge call in this review. In short: set the concurrency
-on every `judgeBatch` call, warm up with one call, send small chunks, back off
-when calls fail, and ask only what a rule cannot settle.
+Read `references/judge.md`, "Load control". Its rules apply to every judge
+call in this review. In short: set the concurrency on every `judgeBatch` call,
+warm up with one call, send small chunks, back off when calls fail, and ask
+only what a rule cannot settle.
 
-Ask J1 for the `delta` claims the extractor tagged `local`, once per distinct
-subject. Mark a claim `cross-cutting` when either the extractor or the judge
-says so. A missed cross-cutting change is the most expensive mistake in this
-review, so take the union.
+In mode `full` only, ask J1 for the `delta` claims the extractor tagged
+`local`, once per distinct subject, and mark a claim `cross-cutting` when
+either the extractor or the judge says so. In mode `lean` or `off`, keep the
+extractor's tags and go to step 4.
 
-If the eval tool or the `judge` role is not available, or `judge=off`, keep
-the extractor's tags and record `"degraded": ["judge"]`. Apply the same rule in
-step 5.
+If the eval tool or the `judge` role is not available, record
+`"degraded": ["judge"]` and run the review as with `judge=off`. Choosing
+`lean` or `off` is not a degraded mode.
 
 ### 4. Verify
 
@@ -187,7 +187,7 @@ the error text: `{"judge": "warm-up failed three times: connection refused"}`.
 |---|---|
 | Task tool or the agents | Run the steps in this session, one pass at a time |
 | `@reviewb` role or `probes=1` | One probe, no cross-examination |
-| Eval tool or `judge` role, or `judge=off` | Skip J1 and J2 and J3. Send every candidate to the arbiter as `contested` |
+| Eval tool or `judge` role, or `judge=off` | Ask no judge question. Decide duplicates by the J2 rules alone and mark the open pairs `possible_duplicate_of`. Send every candidate to the arbiter as `contested` |
 | Judge answers slowly or fails often | Back off as "Load control" says. Record `judge-partial`. Never retry in a loop |
 | `plan.md` and `tasks.md` | Run `intent`, `ground-truth`, `semantics`, `governance` only |
 | No git repository | Stop. The review needs the code |

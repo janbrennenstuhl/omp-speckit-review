@@ -7,8 +7,8 @@
     "skill_args": "probes=1",
     "omp_args": []
   },
-  "dual-lean": {
-    "skill_args": "probes=2 judge=lean",
+  "dual-fulljudge": {
+    "skill_args": "probes=2 judge=full",
     "omp_args": []
   },
   "dual-nojudge": {
