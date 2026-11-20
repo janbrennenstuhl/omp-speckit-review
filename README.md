@@ -1,20 +1,21 @@
 <div align="center">
 
-# speckit-review
-
-**Find what breaks before anyone writes the code.**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
+  <img alt="speckit-review: Find what breaks before anyone writes the code." src=".github/assets/banner-light.png" width="100%">
+</picture>
 
 A spec review for [Spec Kit](https://github.com/github/spec-kit) that checks
 `spec.md`, `plan.md` and `tasks.md` against the repository they will change,
 and cites the line.
 
-[![version](https://img.shields.io/badge/version-0.1.0-2563eb?style=flat-square)](CHANGELOG.md)
-[![status](https://img.shields.io/badge/status-experimental-d97706?style=flat-square)](docs/status.md)
-[![license](https://img.shields.io/badge/license-MIT-64748b?style=flat-square)](LICENSE.md)
-[![omp plugin](https://img.shields.io/badge/omp-plugin-7c3aed?style=flat-square)](docs/installation.md#1-the-omp-plugin)
-[![Spec Kit extension](https://img.shields.io/badge/Spec%20Kit-extension-0969da?style=flat-square)](docs/installation.md#3-the-spec-kit-extension-optional)
-[![read-only](https://img.shields.io/badge/review-read--only-0d9488?style=flat-square)](docs/how-it-works.md#three-rules)
-[![models](https://img.shields.io/badge/models-any%2C%20via%20roles-64748b?style=flat-square)](docs/models.md)
+[![version](https://img.shields.io/badge/version-0.1.0-a5435a?style=flat-square&labelColor=212529)](CHANGELOG.md)
+[![status](https://img.shields.io/badge/status-experimental-925a25?style=flat-square&labelColor=212529)](docs/status.md)
+[![license](https://img.shields.io/badge/license-MIT-565b62?style=flat-square&labelColor=212529)](LICENSE.md)
+[![omp plugin](https://img.shields.io/badge/omp-plugin-376479?style=flat-square&labelColor=212529)](docs/installation.md#1-the-omp-plugin)
+[![Spec Kit extension](https://img.shields.io/badge/Spec%20Kit-extension-376479?style=flat-square&labelColor=212529)](docs/installation.md#3-the-spec-kit-extension-optional)
+[![read-only](https://img.shields.io/badge/review-read--only-3b694c?style=flat-square&labelColor=212529)](docs/how-it-works.md#three-rules)
+[![models](https://img.shields.io/badge/models-any%2C%20via%20roles-565b62?style=flat-square&labelColor=212529)](docs/models.md)
 
 [Quick start](#quick-start) ·
 [How it works](docs/how-it-works.md) ·
@@ -38,8 +39,8 @@ checks the build before you merge.
 ```mermaid
 flowchart LR
     S[specify] --> P[plan] --> T[tasks] --> SR[speckit-review] --> I[implement] --> C[converge] --> BR[branch-review] --> PR[pull request]
-    classDef here fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#0f172a
-    classDef gate stroke:#2563eb,stroke-dasharray:4 3
+    classDef here fill:#f3e3e7,stroke:#a5435a,stroke-width:2.5px,color:#1c2024
+    classDef gate stroke:#82878c,stroke-dasharray:5 5
     class SR here
     class BR gate
 ```
