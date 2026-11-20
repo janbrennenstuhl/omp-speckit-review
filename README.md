@@ -1,6 +1,6 @@
 <div align="center">
 
-# omp-speckit-review
+# OMP Speckit Review
 
 **Find what breaks before anyone writes the code.**
 
