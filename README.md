@@ -1,4 +1,7 @@
-# speckit-review
+# omp-speckit-review
+
+The repository is `omp-speckit-review`; the skill it installs is called
+`speckit-review` and is invoked as `/skill:speckit-review`.
 
 A review skill for [Spec Kit](https://github.com/github/spec-kit) features,
 built for [oh-my-pi](https://github.com/can1357/oh-my-pi) (omp). It reviews
@@ -69,8 +72,8 @@ Three rules hold throughout:
 Requires omp, git and bash. The eval harness also needs Python 3.9+.
 
 ```sh
-git clone https://github.com/jbspeakr/speckit-review
-cd speckit-review
+git clone https://github.com/jbspeakr/omp-speckit-review
+cd omp-speckit-review
 ./install.sh
 ```
 

@@ -1,4 +1,4 @@
-# speckit-review: agent context
+# omp-speckit-review: agent context
 
 This repository holds a review skill for oh-my-pi (omp), four omp agent
 definitions, and an eval harness. Read `README.md` for what it does and
