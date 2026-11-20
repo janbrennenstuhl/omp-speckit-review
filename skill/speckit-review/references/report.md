@@ -66,7 +66,7 @@ a claim both probes found `held` is listed once, and a claim one probe found
    depends on configuration, deployment or data is still a finding when the
    repository allows or documents the case: a setting that accepts the value,
    an example in a contract, a test that uses it. State the condition in the
-   finding ("when the picture claim points to another origin, ...") and keep
+   finding ("when the upload bucket is in another region, ...") and keep
    the severity the collision has when the condition holds.
 6. Set severity and bucket for each finding.
 7. Decide the verdict.
