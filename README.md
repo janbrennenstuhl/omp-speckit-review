@@ -1,6 +1,6 @@
 <div align="center">
 
-# speckit-review
+# OMP Speckit Review
 
 **Find what breaks before anyone writes the code.**
 
@@ -74,8 +74,8 @@ proposed · found by a, b · agreed
 **1. Install the omp plugin**
 
 ```sh
-git clone https://github.com/jbspeakr/speckit-review
-omp plugin link ./speckit-review
+git clone https://github.com/jbspeakr/omp-speckit-review
+omp plugin link ./omp-speckit-review
 ```
 
 **2. Choose your models.** Add the roles to `~/.omp/agent/config.yml`:

@@ -1,4 +1,4 @@
-# speckit-review: agent context
+# omp-speckit-review: agent context
 
 This repository is an oh-my-pi (omp) plugin: a review skill and four omp
 agent definitions. It also holds a Spec Kit extension that triggers the
