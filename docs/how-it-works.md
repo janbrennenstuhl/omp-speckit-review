@@ -1,5 +1,7 @@
 # How it works
 
+[← Back to README](../README.md)
+
 The review answers one question: *if the team implements this feature exactly
 as written, what goes wrong?*
 
