@@ -208,11 +208,16 @@ python3 evals/eval.py summary
     `reviewa` or `reviewb` is unset, the probe silently uses the fallback;
   - the `--max-cost` flag.
 - **The judge has not worked reliably.** In an interactive run, two thirds of
-  the judge calls timed out, because the batches were unpaced. After pacing
-  was added, the first eval run did not use the judge at all and recorded no
-  reason. The skill now has to record the reason (`judge.json`, `off_reason`)
-  and makes three warm-up attempts with waits. The load numbers (concurrency
-  2, chunks of 16, budget 100) are starting values, not measured ones.
+  the judge calls timed out, because the batches were unpaced. Pacing was
+  added, but it has not been exercised: in the first eval run the harness
+  prompt said "do not use the network", and the lead took that to forbid the
+  judge. The prompt is fixed. The load numbers (concurrency 2, chunks of 16,
+  budget 100) are starting values, not measured ones.
+- **The procedure passes were shallow.** In the first eval run, three expected
+  items were never raised by either verifier. They belong to the semantics,
+  feasibility and governance passes. Verifiers must now fill a worksheet for
+  each procedure pass (consumers, inputs, checks, open decisions), and the
+  arbiter reads the worksheets. Not measured yet.
 - **Too many claims.** The first eval run extracted 985 claims. One verifier
   left 487 of them unchecked; the other marked 697 as correct. The playbook
   now records a repeated statement once, sets a priority on each claim, and

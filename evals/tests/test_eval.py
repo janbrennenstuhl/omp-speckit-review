@@ -93,6 +93,14 @@ class MatchingTest(unittest.TestCase):
         inside = make_finding("F1", "x.md", 1, "y.py", "the beta flag is exported twice")
         self.assertEqual(harness.score_pair(inside, expected)[1]["keywords"], 0.5)
 
+    def test_an_artifact_is_not_evidence_for_itself(self):
+        expected = {"id": "G1", "artifact": [{"path": "specs/001-demo/spec.md", "line": 400}],
+                    "evidence": [{"path": "specs/001-demo/spec.md", "line": 380}], "keywords": ["doctype"]}
+        neighbour = make_finding("B7", "specs/001-demo/spec.md", 399, "specs/001-demo/spec.md", "full replacement semantics")
+        score, parts = harness.score_pair(neighbour, expected)
+        self.assertEqual(parts["evidence"], 0.0)
+        self.assertLess(score, harness.MATCH_AT)
+
     def test_line_range_and_window(self):
         expected = make_case()["expected"][1]
         near = make_finding("F1", "specs/001-demo/spec.md", 89, "api/openapi.yaml", "x")
@@ -422,6 +430,36 @@ class TraceTest(unittest.TestCase):
         self.assertEqual(rows["G3"]["stage"], "possibly raised, check by hand")
         self.assertIn("something else entirely", rows["G3"]["detail"])
 
+    def test_content_decides_between_two_items_not_the_line(self):
+        """A candidate anchored beside item G2 but about item G1 belongs to G1."""
+        g1 = self.expected("G1", 10, "card.tsx", ["catalog", "permission"])
+        g2 = self.expected("G2", 200, "suite_test.go", ["visual", "compare"])
+        case = make_case(expected=[g1, g2])
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            candidate = make_finding("B5", "specs/001-demo/spec.md", 201, "card.tsx",
+                                     "catalog metadata does not make permission-set services visible")
+            harness.write_json(run / "probe-b.json", {"candidates": [candidate]})
+            doc = make_doc([])
+            doc["dropped"] = [{"candidate_id": "B5", "reason": "existing behavior, see Q5"}]
+            harness.write_json(run / "findings.json", doc)
+            rows = {row["id"]: row for row in harness.trace(case, run)}
+        self.assertEqual(rows["G1"]["stage"], "dropped by the arbiter")
+        self.assertEqual(rows["G2"]["stage"], "unknown")
+
+    def test_weak_matches_show_their_fate(self):
+        case = make_case(expected=[self.expected("G1", 10, "a.py", ["alpha"])])
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            weak = make_finding("B7", "specs/001-demo/spec.md", 11, "other.py", "an unrelated matter")
+            harness.write_json(run / "probe-b.json", {"candidates": [weak]})
+            doc = make_doc([])
+            doc["dropped"] = [{"candidate_id": "B7", "reason": "existing semantics"}]
+            harness.write_json(run / "findings.json", doc)
+            row = harness.trace(case, run)[0]
+        self.assertEqual(row["stage"], "possibly raised, check by hand")
+        self.assertIn("an unrelated matter -> dropped: existing semantics", row["detail"])
+
     def test_candidate_links_show_what_a_candidate_became(self):
         case = make_case(expected=[self.expected("G1", 10, "a.py", ["alpha"])])
         with tempfile.TemporaryDirectory() as tmp:
@@ -547,6 +585,21 @@ class RepositoryConsistencyTest(unittest.TestCase):
         skill = (REPO / "skill" / "speckit-review" / "SKILL.md").read_text(encoding="utf-8")
         for name in agents:
             self.assertIn(f"`{name}`", skill)
+
+    def test_eval_prompt_does_not_forbid_the_judge(self):
+        """'Do not use the network' once made the lead switch the judge off."""
+        prompt = (REPO / "evals" / "prompts" / "run.md").read_text(encoding="utf-8").lower()
+        self.assertNotIn("do not use the network", prompt)
+        self.assertNotIn("offline", prompt)
+        self.assertIn("judgebatch", prompt)
+
+    def test_probe_output_example_has_every_worksheet(self):
+        passes = (REPO / "skill" / "speckit-review" / "references" / "passes.md").read_text(encoding="utf-8")
+        blocks = [json.loads(b) for b in re.findall(r"```json\n(.*?)\n```", passes, re.S)]
+        probe = next(b for b in blocks if b.get("schema") == "speckit-review/probe@1")
+        self.assertEqual(sorted(probe["worksheets"]), ["checks", "consumers", "inputs", "open_decisions"])
+        for name in probe["worksheets"]:
+            self.assertIn(f"| `{name}` |", passes)
 
     def test_judge_calls_are_paced(self):
         """Every instruction that sends a judge batch must set the concurrency."""

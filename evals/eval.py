@@ -419,8 +419,12 @@ def score_pair(item: Dict[str, Any], expected: Dict[str, Any], window: int = DEF
             if line <= exp_end + window and (end_line or line) >= exp_start - window:
                 anchor = 1.0
 
-    item_paths = {ev.get("path") for ev in item.get("evidence") or [] if ev.get("path")}
-    exp_paths = {ev.get("path") for ev in as_list(expected.get("evidence")) if ev.get("path")}
+    # Evidence counts when both point at the same file OUTSIDE the artifacts.
+    # An artifact cited as its own evidence says nothing: every finding about
+    # spec.md would share it.
+    artifact_paths = {a.get("path") for a in as_list(expected.get("artifact"))} | {path}
+    item_paths = {ev.get("path") for ev in item.get("evidence") or [] if ev.get("path")} - artifact_paths
+    exp_paths = {ev.get("path") for ev in as_list(expected.get("evidence")) if ev.get("path")} - artifact_paths
     evidence = 1.0 if item_paths & exp_paths else 0.0
 
     # A keyword must start at a word boundary: "export" matches "exported",
@@ -972,13 +976,18 @@ def assign_candidates(candidates: List[Dict[str, Any]], expected: List[Dict[str,
     """
     assigned: Dict[str, Tuple[str, float]] = {}
     for candidate in candidates:
-        best: Optional[Tuple[str, float]] = None
+        best: Optional[Tuple[Tuple[int, float], str, float]] = None
         for item in expected:
-            score, _ = score_pair(candidate, item, window)
-            if best is None or score > best[1]:
-                best = (item["id"], score)
-        if best and best[1] >= UNCERTAIN_AT:
-            assigned[str(candidate.get("id"))] = best
+            score, parts = score_pair(candidate, item, window)
+            # What a candidate says (shared evidence file, keywords) tells more
+            # about its subject than where it is anchored. Two items can sit on
+            # neighbouring lines; they rarely share evidence and vocabulary.
+            content = W_EVIDENCE * parts["evidence"] + W_KEYWORDS * parts["keywords"]
+            key = (1 if content >= 0.2 else 0, score)
+            if best is None or key > best[0]:
+                best = (key, item["id"], score)
+        if best and best[2] >= UNCERTAIN_AT:
+            assigned[str(candidate.get("id"))] = (best[1], best[2])
     return assigned
 
 
@@ -1070,8 +1079,15 @@ def trace(case: Dict[str, Any], review_dir: Path, window: int = DEFAULT_WINDOW) 
             row["stage"] = "lost in merging"
             row["detail"] = names(raised)
         elif possible:
+            def fate(cid: str) -> str:
+                if cid in dropped:
+                    return f" -> dropped: {dropped[cid][:110]}"
+                if cid in became:
+                    return f" -> {became[cid]}"
+                return ""
             row["stage"] = "possibly raised, check by hand"
-            row["detail"] = "; ".join(f"{e['id']} by {e['probe']} ({e['score']:.2f}): {e['title']}" for e in possible)
+            row["detail"] = "; ".join(f"{e['id']} by {e['probe']} ({e['score']:.2f}): {e['title']}{fate(e['id'])}"
+                                      for e in possible)
         elif row["held_by"]:
             row["stage"] = "never raised; claims on these lines marked true"
             row["detail"] = f"{', '.join(sorted(claim_ids)[:6])} held by {' and '.join(row['held_by'])}"
@@ -1118,6 +1134,16 @@ def cmd_trace(args: argparse.Namespace) -> int:
             print(f"probe {name}: {len(dicts(probe.get('candidates')))} candidates, "
                   f"{len(dicts(probe.get('questions')))} questions, {len(dicts(probe.get('held')))} held, "
                   f"{len(dicts(probe.get('not_checked')))} not checked")
+            sheets = probe.get("worksheets") if isinstance(probe.get("worksheets"), dict) else None
+            if sheets is None:
+                print("  worksheets: none (the procedure passes left no record)")
+            else:
+                sizes = {key: len(dicts(sheets.get(key))) for key in ("consumers", "inputs", "checks", "open_decisions")}
+                conflicts = sum(1 for row in dicts(sheets.get("inputs")) if row.get("conflict"))
+                breaks = sum(1 for sheet in dicts(sheets.get("consumers"))
+                             for consumer in dicts(sheet.get("consumers")) if consumer.get("effect") == "breaks")
+                print("  worksheets: " + ", ".join(f"{k} {v}" for k, v in sizes.items())
+                      + f" ({breaks} consumers break, {conflicts} inputs conflict)")
     print()
     for row in rows:
         flag = "must" if row["must"] else "    "

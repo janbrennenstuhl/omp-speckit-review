@@ -74,9 +74,15 @@ stage that still had it. It needs no new run.
 | `dropped by the arbiter` | Dropped with a reason | Read the reason. The arbiter may be right |
 | `question` | Raised as a question, not as a finding | Often fine; the evidence was not found |
 
-`trace` gives each candidate to the one expected item it matches best. A
-candidate is about one problem, and without this rule a candidate on a
-neighbouring line would be blamed for every item near it.
+`trace` gives each candidate to the one expected item it matches best, and it
+trusts what a candidate says (a shared evidence file, the keywords) more than
+where it is anchored. Two expected items can sit on neighbouring lines.
+
+The trace header also shows the size of each verifier's worksheets. An empty
+worksheet means that procedure pass did not run, whatever the `held` list says.
+
+Attribution is a heuristic. When a line of the trace surprises you, read the
+candidate's title before you believe it.
 
 Read one trace as a hint, not as a rule. Change the playbook only when the
 same stage loses items across several runs or cases.
@@ -213,7 +219,7 @@ later numbers have something to stand against.
 
 | Date | Case | Config | Runs | Must recall | All recall | Findings | Extras | Anchors | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| 2026-11-20 | `aib-510-service-icons` | `dual` | 1 | 3/6 | 4/8 | 12 | 8, one verified valid | 12/12 | Judge not used, reason not recorded. 985 claims; verifier A left 487 unchecked. Findings were capped at 12. One missed item was raised by verifier B and turned into a question by the arbiter |
+| 2026-11-20 | `aib-510-service-icons` | `dual` | 1 | 3/6 | 4/8 | 12 | 8, one verified valid | 12/12 | Judge off: the harness prompt forbade "the network". 985 claims; verifier A left 487 unchecked. Findings capped at 12. G3 raised by verifier B, turned into a question by the arbiter. G4, G5, G7 raised by neither verifier |
 
 Not measured yet: `speckit-analyze` alone on the same commit, more than one
 run, any case other than the one the passes were written after.

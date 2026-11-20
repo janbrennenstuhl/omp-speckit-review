@@ -273,9 +273,65 @@ Write one JSON object to the path given in your task:
   ],
   "not_checked": [
     {"claim_id": "C090", "reason": "Needs a running database"}
-  ]
+  ],
+  "worksheets": {
+    "consumers": [
+      {
+        "claim_id": "C041",
+        "surface": "Retry-After header on every API response",
+        "today": {"path": "internal/http/server.go", "line": 88},
+        "consumers": [
+          {"path": "jobs/export.py", "line": 12, "effect": "breaks", "note": "treats the header as fatal"},
+          {"path": "web/src/api/client.ts", "line": 40, "effect": "unaffected", "note": "ignores it"}
+        ]
+      }
+    ],
+    "inputs": [
+      {
+        "input": "A CSV export from the 2019 desktop client, with a byte-order mark",
+        "outcomes": [{"rule": "FR-007", "result": "accept"}, {"rule": "SR-002", "result": "reject"}],
+        "conflict": true
+      }
+    ],
+    "checks": [
+      {
+        "claim_id": "C120",
+        "harness": {"path": "test/integration/conftest.py", "line": 30},
+        "available": false,
+        "missing": "the fixture starts one message broker, the check needs two regions",
+        "can_fail_on": "a message delivered twice across regions",
+        "already_covered_by": null
+      }
+    ],
+    "open_decisions": [
+      {
+        "claim_id": "C030",
+        "decided_by": {"path": "CONTRIBUTING.md", "line": 52},
+        "closable_now": true,
+        "blocks": ["T012"]
+      }
+    ]
+  }
 }
 ```
+
+### Worksheets
+
+Four passes are procedures, not lookups. Each leaves a worksheet, and the
+worksheet is how you and the reader know the procedure ran. A pass without its
+worksheet did not run: list its claims under `not_checked` and say so.
+
+| Worksheet | Pass | One entry per | Minimum |
+|---|---|---|---|
+| `consumers` | Blast radius | `cross-cutting` delta | Every consumer you found, each with its effect: `breaks`, `changes` or `unaffected`. A list with only the consumers the artifacts name is not a search |
+| `inputs` | Semantics | Realistic input | At least ten inputs when the feature has five or more rules that accept or reject something. Each with the outcome under every rule that applies. Include inputs from older tools and older data, not only the examples in the artifacts |
+| `checks` | Feasibility | Priority 1 `verification` claim | Where the harness is set up, whether it can run the check today, what the check could fail on, and whether an existing test already covers it |
+| `open_decisions` | Governance | Distinct `deferred` decision | The rule that says who decides, whether it can be closed now, and what it blocks |
+
+Fill the worksheet first, then derive candidates from it: a consumer that
+breaks, an input with a conflict, a check that is not available or cannot
+fail, a decision that can be closed now. Do not write a candidate for these
+passes that has no worksheet entry behind it.
 
 Rules:
 

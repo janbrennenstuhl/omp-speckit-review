@@ -54,10 +54,16 @@ a claim both probes found `held` is listed once, and a claim one probe found
    - **Merge** duplicates. Keep the more specific statement and all evidence.
 3. Candidates marked `agreed` or `supported` are kept unless you see a reason
    in the repository to drop them. Spot-check at least three of them.
-4. Turn a candidate into a question when the collision depends on something
+4. Read the probes' worksheets (`passes.md`, "Worksheets"). They can hold a
+   problem that no candidate was written for: a consumer marked `breaks`, an
+   input marked `conflict`, a check that is not available or has nothing it
+   could fail on, a decision marked `closable_now`. Check each such entry in
+   the repository and make a finding of your own when it holds. If a probe
+   left a worksheet empty, name that pass in the report header as not run.
+5. Turn a candidate into a question when the collision depends on something
    only the author or a maintainer knows.
-5. Set severity and bucket for each finding.
-6. Decide the verdict.
+6. Set severity and bucket for each finding.
+7. Decide the verdict.
 
 ### Severity
 
