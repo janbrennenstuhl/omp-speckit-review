@@ -475,6 +475,38 @@ class TraceTest(unittest.TestCase):
         self.assertEqual(row["stage"], "reported in another form")
         self.assertIn("question Q5", row["detail"])
 
+    def test_item_detail_follows_one_item_through_the_stages(self):
+        case = make_case(expected=[self.expected("G1", 10, "a.py", ["alpha", "header"])])
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            harness.write_json(run / "claims.json", {"claims": [
+                {"id": "C001", "artifact": "spec.md", "line": 10, "type": "delta", "scope": "cross-cutting",
+                 "priority": 1, "quote": "Add the alpha header to every response"}]})
+            candidate = make_finding("A1", "specs/001-demo/spec.md", 10, "a.py", "alpha header breaks the job")
+            harness.write_json(run / "probe-a.json", {
+                "candidates": [candidate],
+                "questions": [{"artifact": {"path": "specs/001-demo/spec.md", "line": 300}, "question": "unrelated?"}],
+                "worksheets": {"consumers": [
+                    {"claim_id": "C001", "surface": "alpha header", "consumers": [{"path": "a.py", "effect": "breaks"}]},
+                    {"claim_id": "C900", "surface": "something else", "consumers": []}]}})
+            harness.write_json(run / "candidates.json", {"candidates": [dict(
+                candidate, found_by=["a"], status="contested",
+                rebuttal={"result": "narrowed", "statement": "only when the job runs"},
+                judge={"support": "partial", "confidence": 0.6})]})
+            doc = make_doc([], questions=[{"id": "Q5", "question": "Does the alpha header reach the job?",
+                                           "why": "depends on deployment", "candidate_ids": ["A1"],
+                                           "artifact": {"path": "specs/001-demo/spec.md", "line": 10}}])
+            harness.write_json(run / "findings.json", doc)
+            text = "\n".join(harness.item_detail(case, run, "G1"))
+            with self.assertRaises(harness.EvalError):
+                harness.item_detail(case, run, "G9")
+        for expected in ("C001 delta/cross-cutting p1", "candidate A1 (", "worksheet consumers:", "status contested",
+                         "rebuttal narrowed: only when the job runs", "judge {", "Q5 question from ['A1']",
+                         "depends on deployment"):
+            self.assertIn(expected, text)
+        self.assertNotIn("unrelated?", text)
+        self.assertNotIn("something else", text)
+
     def test_trace_survives_missing_and_broken_files(self):
         case = make_case()
         with tempfile.TemporaryDirectory() as tmp:
@@ -518,6 +550,58 @@ class RunRecordTest(unittest.TestCase):
                 harness.print_grade(result)
         self.assertIn("judge   not used: warm-up failed (connection refused)", out.getvalue())
         self.assertIn("judge: warm-up failed", out.getvalue())
+
+
+class CalibrationTest(unittest.TestCase):
+    def test_times_since_batch_start_are_not_reported_as_latency(self):
+        entries = [{"question": "J2", "ids": [f"A{i}", f"B{i}"], "ok": True, "answer": {"bool": 0.1}, "ms": 500 * i}
+                   for i in range(1, 9)]
+        entries += [{"question": "J2", "ids": ["A9", "B9"], "ok": True, "answer": {"bool": 0.1}, "ms": 600}]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "judge.json"
+            harness.write_json(path, {"entries": entries})
+            stats = harness.judge_stats(path)
+            self.assertEqual(stats["timing"], "since_batch_start")
+            self.assertIsNone(stats["median_ms"])
+            self.assertEqual(stats["total_ms"], 4600)  # 4000 for the first batch, 600 for the second
+            harness.write_json(path, {"timing": "per_call", "entries": entries})
+            self.assertEqual(harness.judge_stats(path)["median_ms"], 2000)
+
+    def test_judge_answers_are_set_beside_the_arbiter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            harness.write_json(run / "claims.json", {"claims": [
+                {"id": f"C{i}", "subject": f"subject {i}", "quote": f"statement {i}"} for i in range(1, 6)]})
+            harness.write_json(run / "probe-a.json", {"candidates": [
+                {"id": "A1", "title": "kept although judged unrelated", "claim_ids": ["C1"]},
+                {"id": "A2", "title": "dropped"}, {"id": "A3", "title": "same as B3"}]})
+            harness.write_json(run / "probe-b.json", {"candidates": [{"id": "B3", "title": "same as A3"},
+                                                                    {"id": "B4", "title": "another"}]})
+            harness.write_json(run / "candidates.json", {"candidates": [
+                {"id": "A1"}, {"id": "A2"}, {"id": "A3", "merged_ids": ["A3", "B3"]}, {"id": "B4"}]})
+            doc = make_doc([
+                dict(make_finding("F1", "s.md", 1, "a.py", "x"), provenance={"candidate_ids": ["A1"]}),
+                dict(make_finding("F2", "s.md", 2, "b.py", "y"), provenance={"candidate_ids": ["A3", "B3"]}),
+                dict(make_finding("F3", "s.md", 3, "c.py", "z"), provenance={"candidate_ids": ["B4"]})])
+            doc["dropped"] = [{"candidate_id": "A2", "reason": "wrong"}]
+            harness.write_json(run / "findings.json", doc)
+
+            def j3(cid, choice, supports, unrelated):
+                return {"question": "J3", "ids": [cid], "ok": True, "answer": {
+                    "choice": choice, "probabilities": {"supports": supports, "unrelated": unrelated}}}
+            harness.write_json(run / "judge.json", {"entries": (
+                [{"question": "J1", "ids": [f"C{i}"], "ok": True, "answer": {"bool": 0.4 + i / 10}} for i in range(1, 6)]
+                + [{"question": "J2", "ids": ["A3", "B3"], "ok": True, "answer": {"bool": 0.2}},
+                   {"question": "J2", "ids": ["A1", "B4"], "ok": True, "answer": {"bool": 0.1}}]
+                + [j3("A1", "unrelated", 0.05, 0.85), j3("A2", "supports", 0.9, 0.02)])})
+            text = "\n".join(harness.judge_calibration(run))
+        self.assertIn("5 asked, 5 at or above 0.35", text)
+        self.assertIn("the judge separates nothing here", text)
+        self.assertIn("C1 [A1] subject 1: statement 1", text)
+        self.assertIn("judge says separate (<=0.30)  run ended with: different 1, same 1", text)
+        self.assertIn("judge says unrelated  arbiter made it: finding 1", text)
+        self.assertIn("judge says supports   arbiter made it: dropped 1", text)
+        self.assertIn("1 candidates the judge called unrelated became findings", text)
 
 
 class SummaryTest(unittest.TestCase):

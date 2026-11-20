@@ -9,6 +9,7 @@ Standard library only (Python 3.9+). Subcommands:
   grade      match a findings.json against a case's expected findings
   adjudicate ask omp's judge role about findings the matcher left open
   trace      show at which stage of a run each expected item was lost
+  calibrate  compare the judge's answers of a run with what the arbiter decided
   summary    aggregate the grades under evals/results/
   mine       turn a pull request's review comments into a draft case
 
@@ -271,7 +272,7 @@ def judge_stats(path: Path) -> Optional[Dict[str, Any]]:
             slot["failed"] += 1
             reason = str(entry.get("error") or "unknown")[:80]
             errors[reason] = errors.get(reason, 0) + 1
-        if isinstance(entry.get("ms"), (int, float)) and entry.get("ok") is not False:
+        if isinstance(entry.get("ms"), (int, float)) and entry.get("ok") is not False and question.lower() != "warmup":
             times.append(float(entry["ms"]))
     sent = sum(slot["sent"] for slot in by_question.values())
     failed = sum(slot["failed"] for slot in by_question.values())
@@ -284,6 +285,19 @@ def judge_stats(path: Path) -> Optional[Dict[str, Any]]:
         "errors": errors,
         "median_ms": round(statistics.median(times)) if times else None,
     }
+    # Values that keep rising inside a batch are times since the batch began,
+    # not durations of single calls. Then the median says nothing; estimate the
+    # total instead: the last value of each rising stretch, added up.
+    timing = log.get("timing") if isinstance(log, dict) else None
+    rising = sum(1 for a, b in zip(times, times[1:]) if b > a)
+    if timing is None and len(times) >= 6 and rising >= 0.8 * (len(times) - 1):
+        timing = "since_batch_start"
+    stats["timing"] = timing
+    if timing == "since_batch_start" and times:
+        total = sum(a for a, b in zip(times, times[1:] + [0.0]) if b < a)
+        stats["total_ms"] = round(total)
+        stats["per_state_ms"] = round(total / len(times))
+        stats["median_ms"] = None
     if isinstance(log, dict):
         for key in ("mode", "concurrency", "skipped", "stopped", "off_reason"):
             if key in log:
@@ -633,9 +647,14 @@ def print_grade(result: Dict[str, Any]) -> None:
     elif judge:
         parts = ", ".join(f"{q} {v['failed']}/{v['sent']}" for q, v in sorted(judge["by_question"].items()))
         rate = "n/a" if judge["failure_rate"] is None else f"{judge['failure_rate'] * 100:.0f}%"
-        extra = f", median {judge['median_ms']} ms" if judge.get("median_ms") is not None else ""
+        extra = f", median {judge['median_ms']} ms per call" if judge.get("median_ms") is not None else ""
+        if judge.get("per_state_ms") is not None:
+            extra = f", about {judge['total_ms'] / 1000:.0f} s in total, {judge['per_state_ms']} ms per state"
         setup = f", concurrency {judge['concurrency']}" if judge.get("concurrency") is not None else ""
         print(f"  judge   {judge['failed']}/{judge['sent']} failed ({rate}; failed/sent per question: {parts}{extra}{setup})")
+        skipped = judge.get("skipped")
+        if isinstance(skipped, dict) and skipped:
+            print("          settled by rule without the judge: " + ", ".join(f"{k} {v}" for k, v in sorted(skipped.items())))
     if result.get("leaks"):
         print(f"  CONTAMINATED, the run touched the answer key: {', '.join(result['leaks'])}")
 
@@ -1104,6 +1123,92 @@ def trace(case: Dict[str, Any], review_dir: Path, window: int = DEFAULT_WINDOW) 
     return rows
 
 
+def item_detail(case: Dict[str, Any], review_dir: Path, ident: str, window: int = DEFAULT_WINDOW) -> List[str]:
+    """Everything a run recorded about one expected item, stage by stage."""
+    expected = next((e for e in case.get("expected") or [] if e["id"] == ident), None)
+    if expected is None:
+        raise EvalError(f"case {case.get('id')} has no expected item '{ident}'")
+    keywords = [norm_text(k) for k in expected.get("keywords") or [] if k]
+
+    def mentions(value: Any) -> bool:
+        text = norm_text(json.dumps(value, ensure_ascii=False))
+        return any(re.search(r"(?<![a-z0-9])" + re.escape(k), text) for k in keywords)
+
+    def short(value: Any, limit: int = 420) -> str:
+        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+        text = re.sub(r"\s+", " ", text)
+        return text if len(text) <= limit else text[:limit] + " ..."
+
+    def relevant(item: Dict[str, Any]) -> Optional[float]:
+        score, parts = score_pair(item, expected, window)
+        if score >= UNCERTAIN_AT or parts["keywords"] >= 0.5 or parts["evidence"]:
+            return score
+        return None
+
+    out = [f"{ident} ({'must' if expected.get('must') else 'optional'}, {expected.get('pass')}): {short(expected['summary'], 300)}",
+           "anchors: " + ", ".join(f"{a['path'].split('/')[-1]}:{a['line']}" for a in as_list(expected.get("artifact")))]
+
+    claims_doc = read_lenient(review_dir / "claims.json")
+    claims = dicts(claims_doc.get("claims")) if isinstance(claims_doc, dict) else []
+    out.append("\n-- claims on the anchors")
+    for claim in claims_at(claims, expected, case["feature_dir"], window)[:12]:
+        out.append(f"  {claim.get('id')} {claim.get('type')}"
+                   + (f"/{claim['scope']}" if claim.get("scope") else "")
+                   + f" p{claim.get('priority', '?')} {claim.get('artifact')}:{claim.get('line')}: {short(claim.get('quote') or '', 140)}")
+
+    for name in ("a", "b"):
+        probe = read_lenient(review_dir / f"probe-{name}.json")
+        if not isinstance(probe, dict):
+            continue
+        out.append(f"\n-- probe {name}")
+        for kind in ("candidates", "questions"):
+            for item in dicts(probe.get(kind)):
+                score = relevant(item)
+                if score is None:
+                    continue
+                artifact = item.get("artifact") or {}
+                out.append(f"  {kind[:-1]} {item.get('id', '')} ({score:.2f}) {artifact.get('path', '').split('/')[-1]}:{artifact.get('line')}"
+                           f" [{item.get('pass', '')}] {short(item.get('title') or item.get('question') or '', 160)}")
+                out.append(f"    {short(item.get('statement') or item.get('why') or '')}")
+                for ev in dicts(item.get("evidence"))[:4]:
+                    out.append(f"    evidence {ev.get('path')}:{ev.get('line')} {short(ev.get('note') or '', 140)}")
+        sheets = probe.get("worksheets") if isinstance(probe.get("worksheets"), dict) else {}
+        for key in ("consumers", "inputs", "checks", "open_decisions"):
+            for entry in dicts(sheets.get(key)):
+                if mentions(entry):
+                    out.append(f"  worksheet {key}: {short(entry)}")
+
+    merged_doc = read_lenient(review_dir / "candidates.json")
+    out.append("\n-- after merging")
+    for item in dicts(merged_doc.get("candidates")) if isinstance(merged_doc, dict) else []:
+        if relevant(item) is None:
+            continue
+        out.append(f"  {item.get('id')} found by {item.get('found_by')} merged {item.get('merged_ids')} status {item.get('status')}")
+        if isinstance(item.get("rebuttal"), dict):
+            out.append(f"    rebuttal {item['rebuttal'].get('result')}: {short(item['rebuttal'].get('statement') or '', 300)}")
+        if item.get("judge") is not None:
+            out.append(f"    judge {short(item.get('judge'), 200)}")
+
+    doc = read_lenient(review_dir / "findings.json")
+    doc = doc if isinstance(doc, dict) else {}
+    out.append("\n-- in the report")
+    for kind in ("findings", "questions"):
+        for index, item in enumerate(dicts(doc.get(kind)), start=1):
+            if relevant(item) is None:
+                continue
+            label = item.get("id") or f"Q{index}"
+            head = f"{item.get('severity')}/{item.get('bucket')}" if kind == "findings" else "question"
+            links = (item.get("provenance") or {}).get("candidate_ids") if kind == "findings" else item.get("candidate_ids")
+            out.append(f"  {label} {head} from {links}: {short(item.get('title') or item.get('question') or '', 200)}")
+            out.append(f"    {short(item.get('statement') or item.get('why') or '')}")
+            if kind == "findings":
+                out.append(f"    provenance {short(item.get('provenance') or {}, 240)}")
+    for entry in dicts(doc.get("dropped")):
+        if mentions(entry):
+            out.append(f"  dropped {entry.get('candidate_id')}: {short(entry.get('reason') or '', 300)}")
+    return out
+
+
 def cmd_trace(args: argparse.Namespace) -> int:
     case = load_case(args.case)
     review_dir = Path(args.run_dir)
@@ -1113,6 +1218,11 @@ def cmd_trace(args: argparse.Namespace) -> int:
         raise EvalError(f"not a directory: {review_dir}")
     present = [n for n in ("claims.json", "probe-a.json", "probe-b.json", "candidates.json", "judge.json",
                            "findings.json", "run.json") if (review_dir / n).is_file()]
+    if args.item:
+        for ident in args.item:
+            print("\n".join(item_detail(case, review_dir, ident, args.window)))
+            print()
+        return 0
     rows = trace(case, review_dir, args.window)
     if args.json:
         json.dump(rows, sys.stdout, indent=2)
@@ -1154,6 +1264,135 @@ def cmd_trace(args: argparse.Namespace) -> int:
             stages[row["stage"]] = stages.get(row["stage"], 0) + 1
     if stages:
         print("\nwhere items were lost: " + ", ".join(f"{k} {v}" for k, v in sorted(stages.items(), key=lambda kv: -kv[1])))
+    return 0
+
+
+def judge_calibration(review_dir: Path) -> List[str]:
+    """Set the judge's answers beside what the rest of the run decided.
+
+    The arbiter re-checks candidates in the repository, so its decision is the
+    better signal. Where the judge disagrees with it, the judge was wrong or
+    its state did not show enough.
+    """
+    log = read_lenient(review_dir / "judge.json")
+    entries = dicts(log.get("entries")) if isinstance(log, dict) else []
+    if not entries:
+        return ["no judge entries in this run"]
+    claims_doc = read_lenient(review_dir / "claims.json")
+    claims = {str(c.get("id")): c for c in (dicts(claims_doc.get("claims")) if isinstance(claims_doc, dict) else [])}
+    merged_doc = read_lenient(review_dir / "candidates.json")
+    merged = dicts(merged_doc.get("candidates")) if isinstance(merged_doc, dict) else []
+    doc = read_lenient(review_dir / "findings.json")
+    doc = doc if isinstance(doc, dict) else {}
+
+    titles: Dict[str, str] = {}
+    uses: Dict[str, List[str]] = {}
+    for name in ("a", "b"):
+        probe = read_lenient(review_dir / f"probe-{name}.json")
+        for candidate in dicts(probe.get("candidates")) if isinstance(probe, dict) else []:
+            cid = str(candidate.get("id"))
+            titles[cid] = str(candidate.get("title") or "")
+            for claim_id in as_list(candidate.get("claim_ids")):
+                uses.setdefault(str(claim_id), []).append(cid)
+
+    # Every id of a merged group shares the group's fate.
+    group: Dict[str, set] = {}
+    for candidate in merged:
+        ids = {str(candidate.get("id"))} | {str(i) for i in as_list(candidate.get("merged_ids"))}
+        for cid in ids:
+            group[cid] = ids
+    fate: Dict[str, str] = {}
+    for finding in dicts(doc.get("findings")):
+        for cid in as_list((finding.get("provenance") or {}).get("candidate_ids")):
+            fate[str(cid)] = f"finding {finding.get('id')} ({finding.get('severity')})"
+    for index, question in enumerate(dicts(doc.get("questions")), start=1):
+        for cid in as_list(question.get("candidate_ids")):
+            fate.setdefault(str(cid), f"question {question.get('id') or 'Q' + str(index)}")
+    for entry in dicts(doc.get("dropped")):
+        fate.setdefault(str(entry.get("candidate_id")), "dropped")
+
+    def fate_of(cid: str) -> str:
+        for member in sorted(group.get(cid, {cid})):
+            if member in fate:
+                return fate[member]
+        return "no record"
+
+    def kind(text: str) -> str:
+        return text.split(" ")[0]
+
+    out: List[str] = []
+    j1 = [e for e in entries if e.get("question") == "J1" and e.get("ok") is not False]
+    if j1:
+        yes = sum(1 for e in j1 if ((e.get("answer") or {}).get("bool") or 0) >= 0.35)
+        out.append(f"J1  is the change cross-cutting?  {len(j1)} asked, {yes} at or above 0.35")
+        if yes == len(j1) and len(j1) >= 5:
+            out.append("    every answer is above the threshold: the judge separates nothing here. Label these by hand.")
+        for entry in sorted(j1, key=lambda e: -((e.get("answer") or {}).get("bool") or 0)):
+            cid = str(as_list(entry.get("ids"))[0]) if entry.get("ids") else "?"
+            claim = claims.get(cid, {})
+            used = ", ".join(uses.get(cid, [])) or "no candidate"
+            out.append(f"    {(entry.get('answer') or {}).get('bool', 0):.2f} {cid} [{used}] "
+                       f"{str(claim.get('subject') or '')[:60]}: {re.sub(r'\s+', ' ', str(claim.get('quote') or ''))[:110]}")
+
+    j2 = [e for e in entries if e.get("question") == "J2" and e.get("ok") is not False]
+    if j2:
+        out.append(f"\nJ2  same problem?  {len(j2)} pairs asked")
+        table: Dict[str, Dict[str, int]] = {}
+        rows = []
+        for entry in j2:
+            ids = [str(i) for i in as_list(entry.get("ids"))][:2]
+            if len(ids) < 2:
+                continue
+            prob = (entry.get("answer") or {}).get("bool") or 0.0
+            fates = [fate_of(i) for i in ids]
+            same_group = ids[1] in group.get(ids[0], set())
+            if same_group or (fates[0] == fates[1] and kind(fates[0]) in ("finding", "question")):
+                truth = "same"
+            elif "no record" in fates:
+                truth = "unknown"
+            else:
+                truth = "different"
+            band = "merge (>=0.80)" if prob >= 0.80 else "separate (<=0.30)" if prob <= 0.30 else "uncertain"
+            table.setdefault(band, {}).setdefault(truth, 0)
+            table[band][truth] += 1
+            rows.append((prob, ids, truth, fates))
+        for band in ("merge (>=0.80)", "uncertain", "separate (<=0.30)"):
+            if band in table:
+                out.append(f"    judge says {band:<18} run ended with: " + ", ".join(f"{k} {v}" for k, v in sorted(table[band].items())))
+        for prob, ids, truth, fates in sorted(rows, key=lambda r: -r[0])[:6]:
+            out.append(f"    {prob:.2f} {ids[0]}+{ids[1]} -> {truth} ({fates[0]} / {fates[1]})")
+
+    j3 = [e for e in entries if e.get("question") == "J3" and e.get("ok") is not False]
+    if j3:
+        out.append(f"\nJ3  does the evidence support the candidate?  {len(j3)} asked")
+        table = {}
+        rows3 = []
+        for entry in j3:
+            cid = str(as_list(entry.get("ids"))[0]) if entry.get("ids") else "?"
+            answer = entry.get("answer") or {}
+            probs = answer.get("probabilities") or {}
+            result = fate_of(cid)
+            table.setdefault(str(answer.get("choice")), {}).setdefault(kind(result), 0)
+            table[str(answer.get("choice"))][kind(result)] += 1
+            rows3.append((probs.get("supports") or 0.0, cid, str(answer.get("choice")), probs.get("unrelated") or 0.0, result))
+        for choice in ("supports", "partial", "unrelated"):
+            if choice in table:
+                out.append(f"    judge says {choice:<10} arbiter made it: " + ", ".join(f"{k} {v}" for k, v in sorted(table[choice].items())))
+        kept_unrelated = [r for r in rows3 if r[2] == "unrelated" and r[4].startswith("finding")]
+        if kept_unrelated:
+            out.append(f"    {len(kept_unrelated)} candidates the judge called unrelated became findings after the arbiter's check:")
+        for supports, cid, choice, unrelated, result in sorted(rows3, key=lambda r: -r[0]):
+            out.append(f"    supports {supports:.2f} unrelated {unrelated:.2f} {choice:<9} {cid:<4} -> {result:<22} {titles.get(cid, '')[:70]}")
+    return out
+
+
+def cmd_calibrate(args: argparse.Namespace) -> int:
+    review_dir = Path(args.run_dir)
+    if not (review_dir / "judge.json").is_file() and (review_dir / "review" / "judge.json").is_file():
+        review_dir = review_dir / "review"
+    if not (review_dir / "judge.json").is_file():
+        raise EvalError(f"no judge.json in {review_dir}")
+    print("\n".join(judge_calibration(review_dir)))
     return 0
 
 
@@ -1375,7 +1614,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("run_dir", help="a run directory under evals/results/, or its review directory")
     p.add_argument("--window", type=int, default=DEFAULT_WINDOW)
     p.add_argument("--json", action="store_true")
+    p.add_argument("--item", action="append",
+                   help="print everything the run recorded about this expected item, e.g. --item G1; repeatable")
     p.set_defaults(func=cmd_trace)
+
+    p = sub.add_parser("calibrate", help="compare a run's judge answers with what the arbiter decided")
+    p.add_argument("run_dir", help="a run directory under evals/results/, or its review directory")
+    p.set_defaults(func=cmd_calibrate)
 
     p = sub.add_parser("summary", help="aggregate all grades under evals/results/")
     p.add_argument("--case")

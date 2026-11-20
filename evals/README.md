@@ -200,17 +200,31 @@ should become `must: false` or be removed.
 
 ## Calibrating the judge
 
-The thresholds in `skill/speckit-review/references/judge.md` are starting
-values. To set them from data:
+The judge's thresholds in `skill/speckit-review/references/judge.md` are
+starting values. The question to answer first is not which threshold is right
+but whether the judge's answers carry information at all.
 
-1. Collect `judge.json` from the review directories of several runs. It
-   records every judge answer with its probabilities.
-2. Label by hand: for J2, whether the pair is the same problem; for J3,
-   whether the evidence supports the finding. About 50 of each is a start.
-3. Choose the thresholds so that no wrong merge passes J2, and so that few
-   supported findings are sent to the arbiter by J3.
+```sh
+python3 evals/eval.py calibrate evals/results/<case>/<config>/<run>
+```
 
-No tool for this exists yet in this repository.
+`calibrate` sets each judge answer of a run beside what the rest of the run
+decided:
+
+- **J1** lists each claim with the judge's probability, so you can label by
+  hand whether the change really is cross-cutting. If every answer is above
+  the threshold, the judge separates nothing.
+- **J2** shows, for each pair, whether the two candidates ended in the same
+  finding.
+- **J3** shows, for each candidate, what the arbiter made of it after
+  re-checking the repository. A candidate the judge called `unrelated` that
+  the arbiter kept as a finding is a judge error, or a state that was cut too
+  short to show the collision.
+
+The arbiter's decision is the better signal, because it reads the code. Keep a
+judge question only if its answers agree with the arbiter clearly more often
+than chance, over several runs. Otherwise run with `judge=lean` or `judge=off`
+and save the calls.
 
 ## Results so far
 
@@ -220,9 +234,14 @@ later numbers have something to stand against.
 | Date | Case | Config | Runs | Must recall | All recall | Findings | Extras | Anchors | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 2026-11-20 | `aib-510-service-icons` | `dual` | 1 | 3/6 | 4/8 | 12 | 8, one verified valid | 12/12 | Judge off: the harness prompt forbade "the network". 985 claims; verifier A left 487 unchecked. Findings capped at 12. G3 raised by verifier B, turned into a question by the arbiter. G4, G5, G7 raised by neither verifier |
+| 2026-11-20 | `aib-510-service-icons` | `dual` | 1 | 4/6 (5/6 with questions) | 6/8 | 19 | not labelled | 19/19 | After the claim, worksheet and judge changes. 223 claims; held 148/148 cite a real line; worksheets filled by both verifiers. Judge: 46 calls, none failed, about 39 s in total. G1 came out as a question, not a finding. G7 raised by neither verifier. 34.7 minutes. Recall read from the trace |
+
+The two rows are not a before-and-after measurement. Each is one run, several
+things changed between them, and the playbook was changed after reading the
+first run's misses on this same case.
 
 Not measured yet: `speckit-analyze` alone on the same commit, more than one
-run, any case other than the one the passes were written after.
+run per configuration, any case other than this one.
 
 ## Current cases
 

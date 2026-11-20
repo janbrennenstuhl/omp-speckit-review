@@ -207,17 +207,20 @@ python3 evals/eval.py summary
   - which model each role alias resolved to (`model: "@reviewa, @slow"`): if
     `reviewa` or `reviewb` is unset, the probe silently uses the fallback;
   - the `--max-cost` flag.
-- **The judge has not worked reliably.** In an interactive run, two thirds of
-  the judge calls timed out, because the batches were unpaced. Pacing was
-  added, but it has not been exercised: in the first eval run the harness
-  prompt said "do not use the network", and the lead took that to forbid the
-  judge. The prompt is fixed. The load numbers (concurrency 2, chunks of 16,
-  budget 100) are starting values, not measured ones.
-- **The procedure passes were shallow.** In the first eval run, three expected
-  items were never raised by either verifier. They belong to the semantics,
-  feasibility and governance passes. Verifiers must now fill a worksheet for
-  each procedure pass (consumers, inputs, checks, open decisions), and the
-  arbiter reads the worksheets. Not measured yet.
+- **The judge runs, but may decide nothing.** With pacing, the second eval
+  run sent 46 judge calls and none failed (about 39 seconds in total, 186
+  further questions settled by rule). The answers are the open point: J1 put
+  all 8 changes it was asked about above its threshold, J2 merged no pair, and
+  J3 passed none of 19 candidates. `eval.py calibrate` compares the answers
+  with the arbiter's decisions. Until that shows the judge agrees with the
+  arbiter, treat `judge=lean` or `judge=off` as equally good.
+- **Procedure passes.** Verifiers now fill worksheets (consumers, inputs,
+  checks, open decisions). In the second eval run both filled all four, and
+  two of the three items that no verifier had raised before were reported.
+  One run; not a measurement.
+- **A blocker came out as a question.** In the second eval run the most
+  severe expected item was reported as a question. The arbiter's rule for
+  questions is now narrower. Cause not confirmed.
 - **Too many claims.** The first eval run extracted 985 claims. One verifier
   left 487 of them unchecked; the other marked 697 as correct. The playbook
   now records a repeated statement once, sets a priority on each claim, and

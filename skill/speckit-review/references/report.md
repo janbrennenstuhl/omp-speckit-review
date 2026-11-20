@@ -61,8 +61,13 @@ a claim both probes found `held` is listed once, and a claim one probe found
    could fail on, a decision marked `closable_now`. Check each such entry in
    the repository and make a finding of your own when it holds. If a probe
    left a worksheet empty, name that pass in the report header as not run.
-5. Turn a candidate into a question when the collision depends on something
-   only the author or a maintainer knows.
+5. Turn a candidate into a question only when you cannot tell from the
+   repository whether the colliding case can occur at all. A collision that
+   depends on configuration, deployment or data is still a finding when the
+   repository allows or documents the case: a setting that accepts the value,
+   an example in a contract, a test that uses it. State the condition in the
+   finding ("when the picture claim points to another origin, ...") and keep
+   the severity the collision has when the condition holds.
 6. Set severity and bucket for each finding.
 7. Decide the verdict.
 

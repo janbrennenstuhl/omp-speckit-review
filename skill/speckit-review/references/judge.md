@@ -84,6 +84,7 @@ Write `<run>/judge.json`. The eval harness reads it to report judge load:
   "schema": "speckit-review/judge@1",
   "mode": "full",
   "concurrency": 2,
+  "timing": "per_call",
   "entries": [
     {"question": "J1", "ids": ["C012"], "ok": true, "answer": {"bool": 0.81}, "ms": 140},
     {"question": "J3", "ids": ["A4"], "ok": false, "error": "timeout", "ms": 3000}
@@ -100,8 +101,10 @@ argument `judge=off`, no eval tool, no `judge` role, or the warm-up error
 text. A reader must be able to tell "not configured" from "configured and
 failing".
 
-One entry per state sent, including failures and warm-up attempts. `ms` is the time the call took
-when you can measure it, otherwise `null`. `skipped` counts the items a rule
+One entry per state sent, including failures and warm-up attempts. `ms` is
+the duration of that one call. If you can only measure from the start of the
+batch, write those values and set `timing` to `since_batch_start`; if you
+cannot measure at all, write `null` and set `timing` to `none`. `skipped` counts the items a rule
 settled without the judge. `stopped` lists the questions that hit the back-off
 limit or the budget.
 
@@ -229,9 +232,11 @@ Question:
 }
 ```
 
-Decision: mark the candidate `supported` when the choice is `supports` with
-`confidence >= 0.70`. Otherwise, and for a failed or skipped item, mark it
-`contested`. Record the choice and the probabilities on the candidate. A
+Decision: mark the candidate `supported` when `probabilities.supports >= 0.70`.
+Otherwise, and for a failed or skipped item, mark it `contested`. Decide on
+the probability, not on `confidence`: omp's `confidence` is the distance of
+the top answer above chance, so with three answers a confidence of 0.70 means
+a probability of 0.80. Record the choice and the probabilities on the candidate. A
 `contested` candidate is not a weaker finding. It is a finding the arbiter
 must re-check in the repository.
 
