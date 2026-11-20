@@ -8,6 +8,7 @@ Standard library only (Python 3.9+). Subcommands:
   run        prepare, run the skill through `omp -p`, then grade
   grade      match a findings.json against a case's expected findings
   adjudicate ask omp's judge role about findings the matcher left open
+  trace      show at which stage of a run each expected item was lost
   summary    aggregate the grades under evals/results/
   mine       turn a pull request's review comments into a draft case
 
@@ -254,15 +255,22 @@ def judge_stats(path: Path) -> Optional[Dict[str, Any]]:
     if not isinstance(entries, list):
         return {"error": "judge.json has no 'entries' list"}
     by_question: Dict[str, Dict[str, int]] = {}
+    warmup = {"sent": 0, "failed": 0}
+    errors: Dict[str, int] = {}
     times: List[float] = []
     for entry in entries:
         if not isinstance(entry, dict):
             continue
-        slot = by_question.setdefault(str(entry.get("question") or "?"), {"sent": 0, "failed": 0})
+        question = str(entry.get("question") or "?")
+        # Warm-up attempts are kept apart: they say whether the judge could be
+        # reached at all, not how it held up under load.
+        slot = warmup if question.lower() == "warmup" else by_question.setdefault(question, {"sent": 0, "failed": 0})
         slot["sent"] += 1
         # An entry without 'ok' counts as answered unless it carries an error.
         if entry.get("ok") is False or (entry.get("ok") is None and entry.get("error")):
             slot["failed"] += 1
+            reason = str(entry.get("error") or "unknown")[:80]
+            errors[reason] = errors.get(reason, 0) + 1
         if isinstance(entry.get("ms"), (int, float)) and entry.get("ok") is not False:
             times.append(float(entry["ms"]))
     sent = sum(slot["sent"] for slot in by_question.values())
@@ -272,13 +280,34 @@ def judge_stats(path: Path) -> Optional[Dict[str, Any]]:
         "failed": failed,
         "failure_rate": round(failed / sent, 3) if sent else None,
         "by_question": by_question,
+        "warmup": warmup,
+        "errors": errors,
         "median_ms": round(statistics.median(times)) if times else None,
     }
     if isinstance(log, dict):
-        for key in ("mode", "concurrency", "skipped", "stopped"):
+        for key in ("mode", "concurrency", "skipped", "stopped", "off_reason"):
             if key in log:
                 stats[key] = log[key]
     return stats
+
+
+def read_lenient(path: Path) -> Any:
+    """Read a JSON file a model wrote. Return None when it is missing or broken."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def attach_run_files(result: Dict[str, Any], review_dir: Path) -> None:
+    """Add what the run's own records say about the judge and degraded modes."""
+    stats = judge_stats(review_dir / "judge.json")
+    if stats is not None:
+        result["judge"] = stats
+    run = read_lenient(review_dir / "run.json")
+    if isinstance(run, dict) and isinstance(run.get("degraded_reasons"), dict):
+        result["degraded_reasons"] = {str(k): str(v) for k, v in run["degraded_reasons"].items()}
 
 
 def check_anchors(doc: Dict[str, Any], repo: Path) -> Dict[str, Any]:
@@ -381,9 +410,12 @@ def score_pair(item: Dict[str, Any], expected: Dict[str, Any], window: int = DEF
     exp_paths = {ev.get("path") for ev in as_list(expected.get("evidence")) if ev.get("path")}
     evidence = 1.0 if item_paths & exp_paths else 0.0
 
+    # A keyword must start at a word boundary: "export" matches "exported",
+    # but "eta" does not match "beta".
     keywords = [norm_text(k) for k in expected.get("keywords") or [] if k]
     text = item_text(item)
-    keyword = (sum(1 for k in keywords if k in text) / len(keywords)) if keywords else 0.0
+    hits = sum(1 for k in keywords if re.search(r"(?<![a-z0-9])" + re.escape(k), text))
+    keyword = (hits / len(keywords)) if keywords else 0.0
 
     score = W_ANCHOR * anchor + W_EVIDENCE * evidence + W_KEYWORDS * keyword
     return round(score, 3), {"anchor": anchor, "evidence": evidence, "keywords": round(keyword, 3)}
@@ -479,7 +511,12 @@ def grade(case: Dict[str, Any], doc: Dict[str, Any], repo: Optional[Path] = None
         "control": case.get("control"),
         "verdict": doc.get("verdict"),
         "degraded": doc.get("degraded") or [],
-        "counts": {"findings": len(findings), "questions": len(questions), "held": len(doc.get("held") or [])},
+        "counts": {
+            "findings": len(findings), "questions": len(questions),
+            "held": len(doc.get("held") or []),
+            "held_claims": len({str(h.get("claim_id")) for h in doc.get("held") or [] if isinstance(h, dict)}),
+            "dropped": len(doc.get("dropped") or []),
+        },
         "expected": {"all": len(expected), "must": len(must_ids)},
         "found": {"all": len(found), "must": len(found & must_ids), "as_question_only": len(found_q)},
         "recall": {
@@ -492,6 +529,14 @@ def grade(case: Dict[str, Any], doc: Dict[str, Any], repo: Optional[Path] = None
         "missed": [e["id"] for e in expected if e["id"] not in found],
         "uncertain": f_uncertain,
         "extras": extras,
+        "extras_detail": [
+            {
+                "id": f.get("id"), "severity": f.get("severity"), "pass": f.get("pass"), "title": f.get("title"),
+                "artifact": f"{(f.get('artifact') or {}).get('path')}:{(f.get('artifact') or {}).get('line')}",
+                "found_by": (f.get("provenance") or {}).get("found_by"),
+            }
+            for f in findings if f.get("id") in extras
+        ],
         "labels": {ident: labels[ident] for ident in extras if ident in labels},
         "precision": precision,
         "forbidden_hits": forbidden_hits,
@@ -509,8 +554,14 @@ def print_grade(result: Dict[str, Any]) -> None:
         return "n/a" if value is None else f"{value * 100:.0f}%"
 
     print(f"case {result['case']} ({result['split']}{', control' if result['control'] else ''})")
-    print(f"  verdict {result['verdict']} · {result['counts']['findings']} findings · "
-          f"{result['counts']['questions']} questions · {result['counts']['held']} held")
+    counts = result["counts"]
+    held = f"{counts['held_claims']} claims held"
+    if counts["held"] != counts["held_claims"]:
+        held += f" ({counts['held']} entries, so claims are listed more than once)"
+    print(f"  verdict {result['verdict']} · {counts['findings']} findings · "
+          f"{counts['questions']} questions · {counts['dropped']} dropped · {held}")
+    if counts["findings"] >= 12:
+        print("  note    the report is at its limit of 12 findings; check 'dropped' for candidates left out")
     print(f"  recall  must {result['found']['must']}/{result['expected']['must']} ({pct(recall['must'])}) · "
           f"all {result['found']['all']}/{result['expected']['all']} ({pct(recall['all'])}) · "
           f"with questions {pct(recall['with_questions'])}")
@@ -527,6 +578,9 @@ def print_grade(result: Dict[str, Any]) -> None:
         shown = ", ".join(f"{ident} ({labels[ident]})" if ident in labels else ident for ident in result["extras"])
         hint = "" if all(ident in labels for ident in result["extras"]) else " (label the rest in labels.json)"
         print(f"  extras  {shown}{hint}")
+        for extra in result.get("extras_detail") or []:
+            by = f", by {'+'.join(extra['found_by'])}" if extra.get("found_by") else ""
+            print(f"    {extra['id']} {extra['severity']}/{extra['pass']}{by}: {extra['title']}  [{extra['artifact']}]")
     if result["precision"] is not None:
         print(f"  precision {pct(result['precision'])}")
     if result["forbidden_hits"]:
@@ -543,9 +597,20 @@ def print_grade(result: Dict[str, Any]) -> None:
             print(f"    {error}")
     if result["degraded"]:
         print(f"  degraded: {', '.join(result['degraded'])}")
+    reasons = result.get("degraded_reasons") or {}
+    for name, reason in reasons.items():
+        print(f"    {name}: {reason}")
     judge = result.get("judge")
     if judge and "error" in judge:
         print(f"  judge   {judge['error']}")
+    elif judge and not judge["sent"]:
+        warm = judge.get("warmup") or {}
+        why = judge.get("off_reason") or reasons.get("judge")
+        if not why and warm.get("sent"):
+            why = f"{warm['failed']} of {warm['sent']} warm-up attempts failed"
+        if judge.get("errors"):
+            why = f"{why or 'failed'} ({'; '.join(judge['errors'])})"
+        print(f"  judge   not used: {why or 'the run recorded no reason'}")
     elif judge:
         parts = ", ".join(f"{q} {v['failed']}/{v['sent']}" for q, v in sorted(judge["by_question"].items()))
         rate = "n/a" if judge["failure_rate"] is None else f"{judge['failure_rate'] * 100:.0f}%"
@@ -730,9 +795,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             result = {"case": case["id"], "error": "the run wrote no findings.json"}
         leaks = scan_for_leaks(case, [transcript, *out_dir.glob("*.json"), *out_dir.glob("*.md")])
         result["leaks"] = leaks
-        stats = judge_stats(out_dir / "judge.json")
-        if stats is not None:
-            result["judge"] = stats
+        attach_run_files(result, out_dir)
         result["run"] = meta
         write_json(result_dir / "grade.json", result)
         if "error" in result:
@@ -740,6 +803,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             status = 1
         else:
             print_grade(result)
+            print(f"  time    {minutes} minutes · files in {out_dir}")
         if not args.keep:
             release(case, work)
     return status
@@ -795,9 +859,7 @@ def cmd_grade(args: argparse.Namespace) -> int:
     labels = read_json(labels_path) if labels_path.is_file() else {}
     result = grade(case, doc, repo=Path(args.repo) if args.repo else None,
                    overrides=overrides, labels=labels, window=args.window)
-    stats = judge_stats(findings_path.parent / "judge.json")
-    if stats is not None:
-        result["judge"] = stats
+    attach_run_files(result, findings_path.parent)
     if args.out:
         write_json(Path(args.out), result)
     if args.json:
@@ -860,6 +922,145 @@ def cmd_adjudicate(args: argparse.Namespace) -> int:
     if proc.returncode != 0 or not out_path.is_file():
         raise EvalError(f"the judge run failed or wrote no {out_path}")
     print(f"wrote {out_path}. Spot-check it, then grade with --matches {out_path}")
+    return 0
+
+
+def dicts(value: Any) -> List[Dict[str, Any]]:
+    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+
+
+def claims_at(claims: List[Dict[str, Any]], expected: Dict[str, Any], feature_dir: str, window: int) -> List[Dict[str, Any]]:
+    """The extracted claims that sit on one of the expected item's artifact anchors."""
+    hits = []
+    for claim in claims:
+        rel = str(claim.get("artifact") or "")
+        full = rel if rel.startswith(feature_dir) else f"{feature_dir.rstrip('/')}/{rel}"
+        line = claim.get("line")
+        end = claim.get("end_line") if isinstance(claim.get("end_line"), int) else line
+        if not isinstance(line, int):
+            continue
+        for anchor in as_list(expected.get("artifact")):
+            start = anchor.get("line")
+            stop = anchor.get("end_line", start)
+            if anchor.get("path") == full and isinstance(start, int) and line <= stop + window and end >= start - window:
+                hits.append(claim)
+                break
+    return hits
+
+
+def trace(case: Dict[str, Any], review_dir: Path, window: int = DEFAULT_WINDOW) -> List[Dict[str, Any]]:
+    """For each expected item, find the last stage of the run that still had it."""
+    doc = read_lenient(review_dir / "findings.json") or {}
+    claims_doc = read_lenient(review_dir / "claims.json") or {}
+    merged = read_lenient(review_dir / "candidates.json") or {}
+    probes = {name: read_lenient(review_dir / f"probe-{name}.json") or {} for name in ("a", "b")}
+    claims = dicts(claims_doc.get("claims")) if isinstance(claims_doc, dict) else []
+    graded = grade(case, doc if isinstance(doc, dict) else {})
+    reported = {m["expected"]: m for m in graded["matches"]}
+    dropped = {str(d.get("candidate_id")): str(d.get("reason") or "") for d in dicts(doc.get("dropped"))} \
+        if isinstance(doc, dict) else {}
+
+    rows = []
+    for expected in case.get("expected") or []:
+        row: Dict[str, Any] = {"id": expected["id"], "must": expected.get("must"), "pass": expected.get("pass")}
+        at = claims_at(claims, expected, case["feature_dir"], window)
+        row["claims"] = [f"{c.get('id')}:{c.get('type')}" + (f"/{c['scope']}" if c.get("scope") else "") for c in at]
+        claim_ids = {str(c.get("id")) for c in at}
+
+        raised: List[Dict[str, Any]] = []
+        held_by: List[str] = []
+        for name, probe in probes.items():
+            if not isinstance(probe, dict):
+                continue
+            for candidate in dicts(probe.get("candidates")):
+                score, _ = score_pair(candidate, expected, window)
+                if score >= UNCERTAIN_AT:
+                    raised.append({"id": str(candidate.get("id")), "probe": name, "score": score,
+                                   "title": candidate.get("title")})
+            if claim_ids & {str(h.get("claim_id")) for h in dicts(probe.get("held"))}:
+                held_by.append(name)
+        row["raised"] = raised
+        row["held_by"] = held_by
+
+        in_merge = []
+        for candidate in dicts(merged.get("candidates")) if isinstance(merged, dict) else []:
+            score, _ = score_pair(candidate, expected, window)
+            ids = {str(candidate.get("id"))} | {str(i) for i in as_list(candidate.get("merged_ids"))}
+            if score >= UNCERTAIN_AT or ids & {r["id"] for r in raised}:
+                rebuttal = candidate.get("rebuttal") if isinstance(candidate.get("rebuttal"), dict) else {}
+                in_merge.append({"id": str(candidate.get("id")), "status": candidate.get("status"),
+                                 "rebuttal": rebuttal.get("result")})
+        row["merged"] = in_merge
+        drop_reasons = {i: dropped[i] for i in ({r["id"] for r in raised} | {m["id"] for m in in_merge}) if i in dropped}
+
+        if expected["id"] in reported:
+            match = reported[expected["id"]]
+            row["stage"] = "reported" if match["kind"] == "finding" else "question"
+            row["detail"] = f"{match['finding']} ({match['kind']})"
+        elif drop_reasons:
+            row["stage"] = "dropped by the arbiter"
+            row["detail"] = "; ".join(f"{i}: {reason}" for i, reason in sorted(drop_reasons.items()))
+        elif in_merge:
+            row["stage"] = "lost after merging"
+            row["detail"] = ", ".join(f"{m['id']} {m['status']}" + (f", rebuttal {m['rebuttal']}" if m["rebuttal"] else "")
+                                      for m in in_merge) + "; not in findings, not in dropped"
+        elif raised:
+            row["stage"] = "lost in merging"
+            row["detail"] = ", ".join(f"{r['id']} by {r['probe']} ({r['score']:.2f})" for r in raised)
+        elif held_by:
+            row["stage"] = "judged true by a verifier"
+            row["detail"] = f"claims {', '.join(sorted(claim_ids))} held by {' and '.join(held_by)}"
+        elif at:
+            row["stage"] = "extracted, never raised"
+            row["detail"] = "claims " + ", ".join(row["claims"])
+        elif claims:
+            row["stage"] = "not extracted"
+            row["detail"] = "no claim on the item's artifact lines"
+        else:
+            row["stage"] = "unknown"
+            row["detail"] = "no claims.json in the run directory"
+        rows.append(row)
+    return rows
+
+
+def cmd_trace(args: argparse.Namespace) -> int:
+    case = load_case(args.case)
+    review_dir = Path(args.run_dir)
+    if not (review_dir / "findings.json").is_file() and (review_dir / "review" / "findings.json").is_file():
+        review_dir = review_dir / "review"
+    if not review_dir.is_dir():
+        raise EvalError(f"not a directory: {review_dir}")
+    present = [n for n in ("claims.json", "probe-a.json", "probe-b.json", "candidates.json", "judge.json",
+                           "findings.json", "run.json") if (review_dir / n).is_file()]
+    rows = trace(case, review_dir, args.window)
+    if args.json:
+        json.dump(rows, sys.stdout, indent=2)
+        print()
+        return 0
+    print(f"run files: {', '.join(present) or 'none'}")
+    claims_doc = read_lenient(review_dir / "claims.json")
+    if isinstance(claims_doc, dict):
+        by_type: Dict[str, int] = {}
+        for claim in dicts(claims_doc.get("claims")):
+            by_type[str(claim.get("type"))] = by_type.get(str(claim.get("type")), 0) + 1
+        total = sum(by_type.values())
+        print(f"claims: {total} (" + ", ".join(f"{k} {v}" for k, v in sorted(by_type.items())) + ")")
+    for name in ("a", "b"):
+        probe = read_lenient(review_dir / f"probe-{name}.json")
+        if isinstance(probe, dict):
+            print(f"probe {name}: {len(dicts(probe.get('candidates')))} candidates, "
+                  f"{len(dicts(probe.get('questions')))} questions, {len(dicts(probe.get('held')))} held, "
+                  f"{len(dicts(probe.get('not_checked')))} not checked")
+    print()
+    for row in rows:
+        flag = "must" if row["must"] else "    "
+        print(f"{row['id']:<4} {flag} {str(row['pass']):<13} {row['stage']}: {row['detail']}")
+    stages: Dict[str, int] = {}
+    for row in rows:
+        if row["stage"] not in ("reported",):
+            stages[row["stage"]] = stages.get(row["stage"], 0) + 1
+    if stages:
+        print("\nwhere items were lost: " + ", ".join(f"{k} {v}" for k, v in sorted(stages.items(), key=lambda kv: -kv[1])))
     return 0
 
 
@@ -1075,6 +1276,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--omp-arg", action="append", help="extra argument for omp; repeat for several")
     p.add_argument("--run", action="store_true", help="run omp now instead of printing the command")
     p.set_defaults(func=cmd_adjudicate)
+
+    p = sub.add_parser("trace", help="show at which stage of a run each expected item was lost")
+    p.add_argument("case")
+    p.add_argument("run_dir", help="a run directory under evals/results/, or its review directory")
+    p.add_argument("--window", type=int, default=DEFAULT_WINDOW)
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_trace)
 
     p = sub.add_parser("summary", help="aggregate all grades under evals/results/")
     p.add_argument("--case")

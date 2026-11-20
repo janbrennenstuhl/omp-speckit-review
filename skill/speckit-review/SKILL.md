@@ -179,7 +179,9 @@ there. Never copy a file into the feature directory unless the user asks.
 
 The review still runs when parts are missing. Record each one in `run.json`
 under `degraded` and name it in the report header, because it changes how much
-the reader can rely on the result.
+the reader can rely on the result. Record why as well, in `run.json` under
+`degraded_reasons`, as an object from the degraded name to one sentence with
+the error text: `{"judge": "warm-up failed three times: connection refused"}`.
 
 | Missing | What to do |
 |---|---|

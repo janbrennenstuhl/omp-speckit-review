@@ -40,10 +40,13 @@ The `judge` argument selects how much the judge is used:
    default `2`: `judgeBatch(states, questions, { concurrency: 2, retries: 1 })`.
    Never call `judgeBatch` without `concurrency`.
 2. **Warm up.** Before the first batch of a run, send one `judge()` call with
-   the first state and wait for it. The first request can be slow while the
-   model loads. If it fails, wait ten seconds and try once more. If it fails
-   again, do not send the batch: run in mode `off` and record `judge` under
-   `degraded`.
+   the first state and wait for it. A local model can need a minute to load,
+   so the first request is often slow or fails. Make up to three attempts:
+   wait 15 seconds after the first failure and 30 seconds after the second.
+   If all three fail, do not send the batch: run in mode `off`, record `judge`
+   under `degraded`, and write the reason with the error text to `off_reason`
+   in `judge.json`. Log every warm-up attempt as an entry with the question
+   `warmup`.
 3. **Send chunks of at most 16 states.** Wait for one chunk to finish before
    you send the next.
 4. **Back off.** If more than a quarter of a chunk fails, send the rest of the
@@ -86,11 +89,18 @@ Write `<run>/judge.json`. The eval harness reads it to report judge load:
     {"question": "J3", "ids": ["A4"], "ok": false, "error": "timeout", "ms": 3000}
   ],
   "skipped": {"J1": 31, "J2": 54, "J3": 6},
-  "stopped": ["J2"]
+  "stopped": ["J2"],
+  "off_reason": null
 }
 ```
 
-One entry per state sent, including failures. `ms` is the time the call took
+Always write this file, also when the judge was never asked. Then `entries`
+is empty or holds only the warm-up attempts, and `off_reason` says why: the
+argument `judge=off`, no eval tool, no `judge` role, or the warm-up error
+text. A reader must be able to tell "not configured" from "configured and
+failing".
+
+One entry per state sent, including failures and warm-up attempts. `ms` is the time the call took
 when you can measure it, otherwise `null`. `skipped` counts the items a rule
 settled without the judge. `stopped` lists the questions that hit the back-off
 limit or the budget.

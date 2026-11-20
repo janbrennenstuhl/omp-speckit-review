@@ -30,8 +30,9 @@ after merging, in the probe candidate format from `passes.md`, plus:
 
 `status` is one of `agreed`, `supported`, `contested`, `refuted`. `rebuttal`
 and `judge` are `null` when that step did not run. `questions`, `held` and
-`not_checked` are the union of both probes' lists; a claim one probe found
-`held` and the other raised as a candidate stays a candidate.
+`not_checked` are the union of both probes' lists, with one entry per claim:
+a claim both probes found `held` is listed once, and a claim one probe found
+`held` and the other raised as a candidate stays a candidate only.
 
 ## Arbitration
 
@@ -153,6 +154,11 @@ Rules:
   from the file.
 - A finding always has at least one `evidence` entry. If you cannot give one,
   it is a question.
+- `held` and `not_checked` hold each claim once. `stats.held` counts claims,
+  not entries from two verifiers.
+- When you hold more supported candidates than the limit below allows, list
+  every one you left out under `dropped` with the reason `over the limit`.
+  Never leave a candidate out without a `dropped` entry.
 - At most 12 findings. If more survive, keep all `blocker` and `major`
   findings and fold `minor` findings with the same cause into one.
 

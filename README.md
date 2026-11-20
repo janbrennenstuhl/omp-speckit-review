@@ -8,10 +8,10 @@ before anyone implements them.
 It answers one question: *if the team implements this feature exactly as
 written, what goes wrong?*
 
-> **Status: v0.** The skill, the agents and the eval harness were written
-> without access to an omp runtime. A first run has reached the judge model,
-> and it showed that the judge was overloaded; the load limits below answer
-> that. No recall or cost number has been recorded yet. See
+> **Status: v0.** The skill runs end to end on omp, headless, with both
+> verifiers and the arbiter. One eval run is recorded in
+> [evals/README.md](evals/README.md#results-so-far); one run on one case
+> proves little. The judge steps have not worked reliably yet. See
 > [Known gaps](#known-gaps).
 
 ## Why
@@ -199,16 +199,26 @@ python3 evals/eval.py summary
 
 ## Known gaps
 
-- **Written from the omp documentation, not confirmed here.** Check these:
-  - custom role aliases in agent frontmatter (`model: "@reviewa, @slow"`);
-  - `skill://speckit-review/references/...` paths read from inside a subagent;
-  - whether omp follows the symlinked agent files (use `./install.sh --copy` if not);
-  - the headless flags the harness uses: `-p --mode json --no-session --max-cost`.
-- **Judge load.** In the first run, two thirds of the judge calls timed out.
-  The calls reach the judge, so `judge` and `judgeBatch` work. The cause was
-  unpaced batches; the limits under "Judge load" are the answer. They are not
-  measured yet: the numbers (concurrency 2, chunks of 16, budget 100) are
-  starting values.
+- **Confirmed by the first eval run:** the headless flags
+  `-p --mode json --no-session`; the linked agents are found and dispatched;
+  the run writes a valid `findings.json` whose cited paths, lines and quotes
+  all exist.
+- **Not confirmed:**
+  - which model each role alias resolved to (`model: "@reviewa, @slow"`): if
+    `reviewa` or `reviewb` is unset, the probe silently uses the fallback;
+  - the `--max-cost` flag.
+- **The judge has not worked reliably.** In an interactive run, two thirds of
+  the judge calls timed out, because the batches were unpaced. After pacing
+  was added, the first eval run did not use the judge at all and recorded no
+  reason. The skill now has to record the reason (`judge.json`, `off_reason`)
+  and makes three warm-up attempts with waits. The load numbers (concurrency
+  2, chunks of 16, budget 100) are starting values, not measured ones.
+- **The report limit may hide findings.** The first eval run returned exactly
+  12 findings, the limit. Candidates over the limit must now be listed under
+  `dropped`.
+- **Claims may be extracted too finely.** The first eval run listed 685 held
+  entries. Some of that is the same claim listed by both verifiers; the rest
+  suggests far more claims than the 60 to 250 the playbook expects.
 - **One eval case, no control, no holdout.** Any number from it is an anecdote.
 - **Judge thresholds are not calibrated.**
 - **Cost is unknown.** Two verifiers read a large part of the repository. Start

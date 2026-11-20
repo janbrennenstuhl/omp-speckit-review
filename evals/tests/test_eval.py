@@ -88,6 +88,11 @@ class MatchingTest(unittest.TestCase):
         score, _ = harness.score_pair(finding, make_case()["expected"][0])
         self.assertLess(score, harness.MATCH_AT)
 
+    def test_keywords_match_from_a_word_boundary(self):
+        expected = dict(make_case()["expected"][0], keywords=["eta", "export"])
+        inside = make_finding("F1", "x.md", 1, "y.py", "the beta flag is exported twice")
+        self.assertEqual(harness.score_pair(inside, expected)[1]["keywords"], 0.5)
+
     def test_line_range_and_window(self):
         expected = make_case()["expected"][1]
         near = make_finding("F1", "specs/001-demo/spec.md", 89, "api/openapi.yaml", "x")
@@ -322,6 +327,111 @@ class JudgeStatsTest(unittest.TestCase):
             self.assertIn("error", harness.judge_stats(self.write(tmp, "{not json")))
             self.assertIn("error", harness.judge_stats(self.write(tmp, {"entries": "none"})))
             self.assertEqual(harness.judge_stats(self.write(tmp, []))["sent"], 0)
+
+
+class TraceTest(unittest.TestCase):
+    """Each expected item must be traced to the last stage that still had it."""
+
+    def expected(self, ident, line, evidence, keywords):
+        return {"id": ident, "must": True, "pass": "ground-truth", "summary": ident,
+                "artifact": [{"path": "specs/001-demo/spec.md", "line": line}],
+                "evidence": [{"path": evidence, "line": 1}], "keywords": keywords}
+
+    def test_stages(self):
+        case = make_case(expected=[
+            self.expected("G1", 10, "a.py", ["alpha"]),   # reported
+            self.expected("G2", 50, "b.py", ["beta"]),    # dropped by the arbiter
+            self.expected("G3", 90, "c.py", ["gamma"]),   # raised by a probe, lost in merging
+            self.expected("G4", 130, "d.py", ["delta"]),  # claim held by a verifier
+            self.expected("G5", 170, "e.py", ["epsilon"]),  # extracted, never raised
+            self.expected("G6", 210, "f.py", ["zeta"]),   # not extracted
+            self.expected("G7", 250, "g.py", ["eta"]),    # merged, then missing without a drop record
+        ])
+
+        def cand(ident, line, evidence, word):
+            return make_finding(ident, "specs/001-demo/spec.md", line, evidence, f"{word} problem")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            harness.write_json(run / "claims.json", {"claims": [
+                {"id": "C001", "artifact": "spec.md", "line": 10, "type": "as-is"},
+                {"id": "C002", "artifact": "spec.md", "line": 50, "type": "delta", "scope": "cross-cutting"},
+                {"id": "C003", "artifact": "specs/001-demo/spec.md", "line": 90, "type": "rule"},
+                {"id": "C004", "artifact": "spec.md", "line": 131, "type": "as-is"},
+                {"id": "C005", "artifact": "spec.md", "line": 168, "end_line": 172, "type": "verification"},
+                {"id": "C007", "artifact": "spec.md", "line": 250, "type": "rule"},
+                {"id": "C099", "artifact": "plan.md", "line": 210, "type": "as-is"},
+            ]})
+            harness.write_json(run / "probe-a.json", {
+                "candidates": [cand("A1", 10, "a.py", "alpha"), cand("A2", 50, "b.py", "beta"),
+                               cand("A3", 90, "c.py", "gamma"), cand("A7", 250, "g.py", "eta")],
+                "held": [{"claim_id": "C004"}]})
+            harness.write_json(run / "probe-b.json", {"candidates": [], "held": [{"claim_id": "C004"}]})
+            merged_a2 = dict(cand("A2", 50, "b.py", "beta"), status="refuted", rebuttal={"result": "refuted"})
+            merged_a7 = dict(cand("A7", 250, "g.py", "eta"), status="contested")
+            harness.write_json(run / "candidates.json", {"candidates": [merged_a2, merged_a7]})
+            doc = make_doc([dict(cand("F1", 10, "a.py", "alpha"))])
+            doc["dropped"] = [{"candidate_id": "A2", "reason": "handled at b.py:9"}]
+            harness.write_json(run / "findings.json", doc)
+
+            rows = {row["id"]: row for row in harness.trace(case, run)}
+            self.assertEqual({k: v["stage"] for k, v in rows.items()}, {
+                "G1": "reported",
+                "G2": "dropped by the arbiter",
+                "G3": "lost in merging",
+                "G4": "judged true by a verifier",
+                "G5": "extracted, never raised",
+                "G6": "not extracted",
+                "G7": "lost after merging",
+            })
+            self.assertIn("handled at b.py:9", rows["G2"]["detail"])
+            self.assertEqual(rows["G2"]["claims"], ["C002:delta/cross-cutting"])
+            self.assertEqual(rows["G4"]["held_by"], ["a", "b"])
+            self.assertEqual(harness.main(["trace", "-", str(run)]), 2)  # unknown case: clean error
+
+    def test_trace_survives_missing_and_broken_files(self):
+        case = make_case()
+        with tempfile.TemporaryDirectory() as tmp:
+            run = Path(tmp)
+            (run / "claims.json").write_text("{broken", encoding="utf-8")
+            (run / "probe-a.json").write_text("[1, 2]", encoding="utf-8")
+            rows = harness.trace(case, run)
+            self.assertEqual([row["stage"] for row in rows], ["unknown", "unknown"])
+
+
+class RunRecordTest(unittest.TestCase):
+    def test_grade_reports_unique_held_dropped_and_extras(self):
+        case = make_case()
+        doc = make_doc([make_finding("F1", "specs/001-demo/tasks.md", 9, "ci/build.yml", "a task needs a missing tool",
+                                     provenance={"found_by": ["a", "b"]})])
+        doc["held"] = [{"claim_id": "C1"}, {"claim_id": "C1"}, {"claim_id": "C2"}]
+        doc["dropped"] = [{"candidate_id": "B9", "reason": "over the limit"}]
+        result = harness.grade(case, doc)
+        self.assertEqual((result["counts"]["held"], result["counts"]["held_claims"], result["counts"]["dropped"]), (3, 2, 1))
+        self.assertEqual(result["extras_detail"][0]["title"], "a task needs a missing tool")
+        self.assertEqual(result["extras_detail"][0]["found_by"], ["a", "b"])
+
+    def test_judge_not_used_is_explained(self):
+        import contextlib
+        import io
+        case = make_case()
+        with tempfile.TemporaryDirectory() as tmp:
+            review = Path(tmp)
+            harness.write_json(review / "judge.json", {
+                "mode": "off", "concurrency": 2, "off_reason": None,
+                "entries": [{"question": "warmup", "ok": False, "error": "connection refused"},
+                            {"question": "warmup", "ok": False, "error": "connection refused"}]})
+            harness.write_json(review / "run.json", {"degraded": ["judge"],
+                                                     "degraded_reasons": {"judge": "warm-up failed"}})
+            result = harness.grade(case, make_doc([]))
+            harness.attach_run_files(result, review)
+            self.assertEqual(result["judge"]["sent"], 0)
+            self.assertEqual(result["judge"]["warmup"], {"sent": 2, "failed": 2})
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                harness.print_grade(result)
+        self.assertIn("judge   not used: warm-up failed (connection refused)", out.getvalue())
+        self.assertIn("judge: warm-up failed", out.getvalue())
 
 
 class SummaryTest(unittest.TestCase):

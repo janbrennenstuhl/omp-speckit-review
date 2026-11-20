@@ -14,6 +14,7 @@ python3 evals/eval.py validate                       # check all case files
 python3 evals/eval.py run aib-510-service-icons      # run once with two verifiers
 python3 evals/eval.py run aib-510-service-icons --config single --runs 3 --max-cost 20
 python3 evals/eval.py summary                        # compare configurations
+python3 evals/eval.py trace aib-510-service-icons evals/results/<case>/<config>/<run>
 python3 -m unittest discover -s evals/tests          # the harness's own tests
 ```
 
@@ -54,6 +55,25 @@ the judge is worth on your setup. Add your own in `evals/configs.json`, from
 
 A run is not deterministic. Run each configuration at least three times and
 read the range, not one number.
+
+### Where a missed item was lost
+
+A miss can happen at any stage, and each stage needs a different fix. `trace`
+reads the files of a finished run and names, for each expected item, the last
+stage that still had it. It needs no new run.
+
+| Stage reported by `trace` | Meaning | Where to look |
+|---|---|---|
+| `not extracted` | No claim sits on the item's artifact lines | `references/claims.md` |
+| `extracted, never raised` | The claim exists, no verifier objected and none marked it true | `references/passes.md`: the pass in the item's `pass` field |
+| `judged true by a verifier` | A verifier checked a claim on these lines and found it correct | The pass's procedure, or the claim is too coarse to carry the problem |
+| `lost in merging` | A probe raised it; it is not in `candidates.json` | Step 5 of the playbook |
+| `lost after merging` | It is in `candidates.json`, but not in the findings and not under `dropped` | `references/report.md`: the arbiter dropped it without a record |
+| `dropped by the arbiter` | Dropped with a reason | Read the reason. The arbiter may be right |
+| `question` | Raised as a question, not as a finding | Often fine; the evidence was not found |
+
+Read one trace as a hint, not as a rule. Change the playbook only when the
+same stage loses items across several runs or cases.
 
 ### How matching works
 
@@ -179,6 +199,18 @@ values. To set them from data:
    supported findings are sent to the arbiter by J3.
 
 No tool for this exists yet in this repository.
+
+## Results so far
+
+One line per measurement. A single run is an anecdote; it is recorded so that
+later numbers have something to stand against.
+
+| Date | Case | Config | Runs | Must recall | All recall | Findings | Extras | Anchors | Notes |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-20 | `aib-510-service-icons` | `dual` | 1 | 3/6 | 4/8 | 12 | 8, not labelled | 12/12 | Judge not used (degraded, reason not recorded). Report at its limit of 12 findings. 685 held entries |
+
+Not measured yet: `speckit-analyze` alone on the same commit, more than one
+run, any case other than the one the passes were written after.
 
 ## Current cases
 
