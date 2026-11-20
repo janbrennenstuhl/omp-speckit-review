@@ -128,7 +128,8 @@ class MatchingTest(unittest.TestCase):
         worded = make_finding("F2", "specs/001-demo/plan.md", 3, "unrelated/file.py", "the rate limit and the export")
         result = harness.grade(case, make_doc([beside, worded]))
         self.assertEqual(result["uncertain"], [])   # F1: line only. F2: words only, score 0.30
-        shares_file = make_finding("F3", "specs/001-demo/plan.md", 3, "jobs/export.py", "the rate limit")
+        # Shares the evidence file and one of two keywords (the file name): 0.40.
+        shares_file = make_finding("F3", "specs/001-demo/plan.md", 3, "jobs/export.py", "a limit applies")
         result = harness.grade(case, make_doc([shares_file]))
         self.assertEqual([u["finding"] for u in result["uncertain"]], ["F3"])
 
