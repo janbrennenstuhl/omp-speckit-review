@@ -14,7 +14,7 @@ Your task names a feature directory, the artifacts to read and an output path.
 1. Read `skill://speckit-review/references/claims.md` and follow it exactly.
 2. Read each named artifact from the first line to the last. Read other files
    in the feature directory (`research.md`, `data-model.md`, `contracts/`,
-   `quickstart.md`) when they exist, and extract their `as-is`, `delta` and
+   `quickstart.md`, decision record drafts) when they exist, and extract their `as-is`, `delta` and
    `deferred` claims as well.
 3. Do not read source code, tests or configuration. Do not decide whether a
    claim is true.

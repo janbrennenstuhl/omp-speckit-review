@@ -9,6 +9,15 @@ General rules for all passes:
 - Existing behavior means the repository at `base` when the branch has changed
   files outside the feature directory. Otherwise it means the working tree.
   Use `git show <base>:<path>` to read the base version.
+- Project rules and decision records mean their text at `base`. A rule or a
+  decision record that the branch adds or changes, and a draft in the feature
+  directory, is a proposal. Check it like any other artifact. Never accept a
+  statement because a proposal in the same change allows it.
+- Read the history of the feature directory first:
+  `git log --format='%h %s' <base>..<head> -- <feature-dir>`. The latest
+  commits are often corrections. A correction in one place often leaves the
+  same statement uncorrected in its `also_at` places, or makes an earlier
+  statement false. Check the lines those commits changed before the rest.
 - Search with `git grep`, `grep` and `find`. To find the consumers of a widely
   used thing, you can dispatch `explore` agents in parallel and read their
   results.
@@ -58,7 +67,21 @@ General rules for all passes:
    entity. Report three kinds of result: a duplicate, a conflict, or a reuse
    opportunity. Name the file for each.
 5. Check the feature against the accepted decisions and the project rules. A
-   feature that needs an exception must say so.
+   feature that needs an exception must say so. Read the decisions whose
+   subject the feature touches, not only the ones the artifacts mention.
+   Report three cases, each with the decision's `path:line`:
+   - the feature adds a second mechanism for a problem an accepted decision
+     already solves;
+   - the feature follows the words of a decision and works against its
+     stated reason;
+   - the feature makes a decision of a kind the project records (new
+     persistence, a new external dependency, a new security boundary) and
+     neither a record nor a task for one exists.
+6. For a control the feature adds for its own flow only (a validation, a
+   limit, a binding of a request to its caller), find the existing flows
+   that handle the same kind of input. If they lack the control, ask why
+   they do not need it. If an existing mechanism already gives the same
+   protection, the feature builds a parallel one: report it.
 
 A finding in this pass still needs evidence: the spec line, and the issue text,
 the existing concept or the decision it collides with. A pure judgment ("this
@@ -108,7 +131,12 @@ For each cross-cutting delta:
    that somebody decided the current behavior on purpose.
 4. For each consumer, decide what happens under the new behavior. Read the
    code; do not assume. Report each consumer that breaks, degrades or silently
-   changes meaning.
+   changes meaning. When the delta changes a response, an error or a status,
+   write down the exact response today and after the change for one concrete
+   request, with every field a consumer can branch on. Then follow each
+   consumer to what it finally returns to its own caller. Do not stop at an
+   intermediate error type or a log line. A consumer whose final outcome
+   changes is a finding, even when the artifacts never mention it.
 5. If the artifacts defer this analysis ("review must confirm the effects
    before implementation"), do the analysis now and report the result. A
    deferred check is not a check.
@@ -137,6 +165,32 @@ For each invariant:
 3. If you find one, report the invariant line, the delta line and the code
    that connects them.
 
+For each fact the feature stores or returns (a new field, entity, table,
+claim in a token, cached or copied value):
+
+1. Search for an existing place that holds the same business fact under any
+   name: another entity, a contract field, a configuration value, sealed or
+   encrypted state.
+2. If one exists, ask whether the two can differ at runtime. "It is a
+   snapshot" does not answer that: say when the copy diverges from its source
+   and what reads the stale copy.
+3. Look for the statement in the artifacts that says which source wins. If
+   there is none, report the two places and one case in which they differ.
+   Record the fact in the `consumers` worksheet, with the existing place as
+   `today`.
+
+For each behavior the feature changes, find the statements it makes false:
+
+1. Search the repository at `base` for text that describes the old behavior:
+   architecture and glossary pages, decision records, other feature
+   directories, contract descriptions, user documentation and code comments.
+2. When the feature adds an exception to an existing rule, find every
+   statement of the general rule. Each one must end up naming the exception.
+3. When the feature lets a value reach an outcome it could not reach before,
+   search for statements that say it never does.
+4. Report each statement that becomes false and that no task updates. One
+   candidate per false statement, with every place that repeats it.
+
 Also examine these, when the feature touches them:
 
 - **Old clients and old data.** A caller that does not send the new field, a
@@ -160,21 +214,39 @@ Input: every `rule`, the acceptance scenarios and the example journeys.
 1. Build an input table. Collect the inputs the feature will really meet: what
    common tools and real users produce, old and exported data, boundary values
    at each stated limit, absent, empty and null values, and one input for each
-   stated rejection reason. Use your knowledge of the domain here: file
+   stated rejection reason. When a rule decides who may do something or which
+   entity is meant, add the inputs that almost match: a valid value that
+   belongs to another entity of the same kind, the right value in the wrong
+   field, a value that operator configuration produces and the caller does
+   not, a credential of another type that meets the same condition, and the
+   same value in another casing or format. Use your knowledge of the domain here: file
    formats carry headers and metadata that their specifications allow, clients
    send defaults, exports from older tools look different from new ones.
 2. Run each input through **all** rules. Write down what each rule says should
    happen. Report an input for which two rules require different outcomes, or
    for which a rule's outcome contradicts a user story, a scenario or a stated
    goal. Quote both lines and give the input.
-3. Read each example journey as an input as well. Report a step whose result
+3. For each rule that checks a value before something is granted, selected
+   or issued, write down which value the check reads and which value the
+   later step uses. Use the artifacts and the existing code. If the two can
+   differ, build the input where the checked value is harmless and the used
+   value is the forbidden one. Say what the rules then require.
+4. Most decisions have a narrow case with special treatment and a default
+   that takes everything else. List the inputs from the table that fall into
+   the default because they almost matched. Report one for which the default
+   treatment contradicts a rule or a stated goal, or bypasses the protection
+   of the narrow case.
+5. Test every absolute ("only", "never", "always", "no other") and every
+   list of affected cases against the input table. One input that breaks the
+   absolute, or one affected case the list omits, is a candidate.
+6. Read each example journey as an input as well. Report a step whose result
    the rules do not allow, or a rule no journey or scenario exercises when the
    rule guards a security or data-loss boundary.
-4. Find terms that carry two meanings, terms the glossary defines differently,
+7. Find terms that carry two meanings, terms the glossary defines differently,
    and quantifiers without a list ("all supported clients", "any view that
    shows X"). Report only where the two readings lead to different
    implementations, and say what each reading builds.
-5. Find a decision that is stated in several places with different wording.
+8. Find a decision that is stated in several places with different wording.
    Report it when the versions do not mean the same thing.
 
 ## 5. Feasibility
@@ -199,6 +271,17 @@ For each verification claim and each test task:
    that can fail.
 4. Find whether an existing test layer already gives the same guarantee. If
    it does, report the duplicate and name the existing test.
+5. For an example policy, rule expression or configuration snippet that
+   promises a protection, evaluate it under the conditions the existing code
+   and the other rules already enforce. An example that is always true or
+   always false under them restricts nothing. Report it, name the condition
+   that makes it empty, and give a form that can reject an input.
+6. For a feature with several steps, look for one planned test that walks
+   the whole journey through the real layers, where each response feeds the
+   next request. Tests of single steps do not prove that the steps compose.
+   Compare with how the harness tests a comparable existing feature. If
+   comparable features have a journey test and no task plans one, report
+   hidden work.
 
 For each implementation task:
 
@@ -208,7 +291,11 @@ For each implementation task:
    marked as parallel do not edit the same file.
 3. Look for work the task implies but does not name: a migration, a
    regenerated client, a contract file, a deployment value, a documentation
-   page the project rules require.
+   page the project rules require. Compare with the adjacent existing code as
+   well: when comparable handlers or services trace, log, record metrics,
+   write audit records or map errors in a set way, or a binding project
+   standard requires it, the new code needs the same. Report it when no task
+   names it, with the adjacent `path:line` or the rule.
 4. Flag a task that builds something no requirement asks for. Leave the
    reverse check, a requirement without a task, to `speckit-analyze`.
 
@@ -224,8 +311,11 @@ Input: every `deferred` claim, the project rules and the artifacts as documents.
      as the review of this very pull request;
    - a task depends on the decision but nothing blocks the task on it;
    - two places disagree on whether the decision is made.
-2. Check the artifacts against the project's binding rules. Report a conflict
-   with a rule's text, quoting the rule. Skip what `speckit-analyze` covers
+2. Check the artifacts against the project's binding rules at `base`. Report
+   a conflict with a rule's text, quoting the rule. When the branch changes a
+   rule or a decision record that the feature would otherwise break, report
+   that as its own finding, so that a maintainer decides on the rule change
+   and not only on the feature. Skip what `speckit-analyze` covers
    under constitution alignment unless the conflict only shows when you read
    the code.
 3. Report process residue in the artifacts: dated correction notes, quoted
@@ -340,8 +430,8 @@ worksheet did not run: list its claims under `not_checked` and say so.
 
 | Worksheet | Pass | One entry per | Minimum |
 |---|---|---|---|
-| `consumers` | Blast radius | `cross-cutting` delta | Every consumer you found, each with its effect: `breaks`, `changes` or `unaffected`. A list with only the consumers the artifacts name is not a search |
-| `inputs` | Semantics | Realistic input | At least ten inputs when the feature has five or more rules that accept or reject something. Each with the outcome under every rule that applies. Include inputs from older tools and older data, not only the examples in the artifacts |
+| `consumers` | Blast radius | `cross-cutting` delta, and fact stored a second time | Every consumer you found, each with its effect: `breaks`, `changes` or `unaffected`. A list with only the consumers the artifacts name is not a search |
+| `inputs` | Semantics | Realistic input | At least ten inputs when the feature has five or more rules that accept or reject something. Each with the outcome under every rule that applies. Include inputs from older tools and older data, not only the examples in the artifacts. Include the inputs that almost match when a rule decides who may do something |
 | `checks` | Feasibility | Priority 1 `verification` claim | Where the harness is set up, whether it can run the check today, what the check could fail on, and whether an existing test already covers it |
 | `open_decisions` | Governance | Distinct `deferred` decision | The rule that says who decides, whether it can be closed now, and what it blocks |
 

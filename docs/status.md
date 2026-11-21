@@ -65,4 +65,11 @@ Details and every run: [evals/README.md](../evals/README.md#results-so-far).
 - **Findings were capped.** The first eval run returned exactly 12 findings,
   the limit at the time. The limit is gone, and every candidate must now end
   in a finding, a question or the `dropped` list.
+- **Checks added from an architecture review are not measured.** The passes
+  now also look for a fact stored a second time, statements the feature
+  makes false, a check that reads another value than the one used, inputs
+  that almost match, absolutes, examples that restrict nothing, missing
+  journey tests and missing telemetry tasks. Rules and decision records the
+  branch changes count as proposals. No eval run has used these yet. They
+  add work to both verifiers, so the claim budget may need a new look.
 - **Cost is not measured.** See [Usage](usage.md#cost-and-time).

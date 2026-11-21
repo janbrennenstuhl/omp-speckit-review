@@ -73,10 +73,15 @@ Then record:
   changed files outside the feature directory, existing behavior means the
   repository at `base`, not at `head`.
 - The artifacts that exist: `spec.md`, `plan.md`, `tasks.md`, and any of
-  `research.md`, `data-model.md`, `contracts/`, `quickstart.md`.
+  `research.md`, `data-model.md`, `contracts/`, `quickstart.md`, and drafts of
+  decision records in the feature directory.
 - The project rules that exist: `AGENTS.md` files, `.specify/memory/constitution.md`,
   spec and task templates (including `.specify/templates/overrides/`), an ADR
   directory, a glossary.
+- `proposed_rules`: the project rules and decision records that the branch
+  adds or changes, from `git diff --name-status <base> <head>`, and the
+  drafts in the feature directory. The feature is judged by the rules at
+  `base`. A proposed rule is a subject of the review, not an authority for it.
 
 Create the run directory. Write `run.json` there with the values above and the
 arguments.
@@ -123,6 +128,7 @@ Dispatch `spec-probe-a` and, when `probes=2`, `spec-probe-b`, in the same turn
 so that they run at the same time. Neither sees the other's work. Give each:
 
 - the run directory, the feature directory, `head` and `base`;
+- the `proposed_rules` list from `run.json`;
 - the path of `claims.json`;
 - the passes to run: `ground-truth`, `blast-radius`, `semantics`, `feasibility`
   and `governance`, limited to the selected passes;
