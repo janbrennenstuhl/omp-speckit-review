@@ -12,7 +12,7 @@ First version, 0.1.0. Not released yet.
 
 - `speckit-review` skill: reviews a Spec Kit feature (`spec.md`, `plan.md`, `tasks.md`) against the repository it will change, before implementation, and writes `report.md` and `findings.json`.
 - Four omp agents: `spec-claims` extracts claims, `spec-probe-a` and `spec-probe-b` check them against the code blind to each other and then cross-examine, and `spec-arbiter` rates and writes the report.
-- Role-based model selection with fallbacks, and an optional `judge` for duplicate detection. The first verifier and the arbiter use the standard `slow` role. Custom roles are `review_alt` (second verifier) and the optional `review_verify` (arbiter), with the same names and meaning as in omp-branch-review. Recommended models are reasoned from the OpenRouter catalog and public benchmarks: GPT‑6.2 Sol as first verifier, Claude Opus 5.5 as second verifier and arbiter, with Best results, Fastest and Budget setups.
+- Role-based model selection with fallbacks, and an optional `judge` for duplicate detection. The first verifier and the arbiter use the standard `slow` role. Custom roles are `review_alt` (second verifier) and the optional `review_verify` (arbiter), with the same names and meaning as in omp-branch-review. Recommended models are reasoned from the OpenRouter catalog and public benchmarks: GPT‑6.2 Sol as first verifier, Claude Opus 5.5 as second verifier and arbiter, with Best results, Fastest and Budget setups. The guide compares winnow:e4b, TypeSafe Jev 1.14, Gemini Decision 1 and GPT‑6 Luna Decisions for the `judge`.
 - Spec Kit extension with the `/speckit.spec-review.run` command and an optional `after_tasks` hook.
 - `install.sh` as a fallback to the omp plugin system.
 - Eval harness under `evals/`.

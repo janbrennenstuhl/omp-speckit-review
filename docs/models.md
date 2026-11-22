@@ -42,7 +42,7 @@ models they used. Treat this page as advice, and tell us what worked.
 | `review_alt` | **Claude Opus 5.5** | high | The strongest code reader from the other family. Two verifiers that share a family tend to miss the same things |
 | `review_verify` | **Claude Opus 5.5** | high | The arbiter needs the best judgment you have and re-reads the code for every contested finding. It is one agent, so a strong model costs little. Published cross-model studies found Claude the better checker of OpenAI output than the reverse |
 | `default` | **Claude Sonnet 5.5** | medium | Claim extraction is careful reading at volume, often 200 to 300 claims. Sonnet is fast and half the price of Opus |
-| `judge` | **winnow:e4b**, local | — | A small decision model built for typed answers with a probability. It runs locally at no API cost |
+| `judge` | **winnow:e4b**, local through Ollaya | — | A small decision model built for typed answers with a probability. It runs locally at no API cost, and its calibration is close to the best remote decision model. Without a GPU, use TypeSafe Jev 1.14 (see [No local GPU](#no-local-gpu)) |
 | your session | Claude Sonnet 5.5 or Opus 5.5 | — | The lead follows the playbook and merges. Sonnet is enough; use Opus if runs stop early |
 
 ```yaml
@@ -143,10 +143,50 @@ family. The report says so.
 
 ### No local GPU
 
-Leave `judge` unset, or run with `judge=off`. The arbiter then decides every
-duplicate pair. This costs more arbiter time, and nothing is lost. The judge
-was useful for one question only, and only that question is on by default
-(see [Status](status.md)).
+winnow:e4b takes about 4 seconds per answer on a CPU, so use a remote
+decision model instead. TypeSafe Jev 1.14 on OpenRouter is the best calibrated
+and the cheapest of the three, at about $0.07 per 1,000 decisions. A remote
+judge can have a native fallback:
+
+```yaml
+modelRoles:
+  judge: typesafe/jev-1.14
+
+retry:
+  fallbackChains:
+    judge: ["google/gemini-decision-1"]
+
+judgment:
+  attemptTimeoutMs: 10000
+```
+
+Or leave `judge` unset, or run with `judge=off`. The arbiter then decides
+every duplicate pair. This costs more arbiter time, and nothing is lost. The
+judge was useful for one question only, and only that question is on by
+default (see [Status](status.md)).
+
+### Which judge?
+
+The judge's answer decides whether a pair goes to the arbiter, so a judge
+that says 100% when it is wrong skips the check that would catch it.
+Calibration (ECE, lower is better) matters more than speed here. The numbers
+come from public reports, not from runs of this skill.
+
+| Judge | Where | Price | Median latency | ECE | Context |
+|---|---|---|---|---|---|
+| winnow:e4b | local, through Ollaya | your hardware | 113 ms on an RTX 5090, about 4 s on a CPU | 0.020 to 0.071 | 8K |
+| TypeSafe Jev 1.14 | OpenRouter | $0.042/M input | 262 ms | 0.057 | 262K |
+| Gemini Decision 1 | OpenRouter | $0.10/M input | 637 ms | 0.136 | 262K |
+| GPT‑6 Luna Decisions | OpenRouter | $0.10/M input, output free | 118 ms | 0.242 | 1.05M |
+
+winnow:e4b scores close to Jev (0.724 against 0.738 on a typed-decision set),
+but no independent study has checked its numbers yet. One duplicate pair fits
+its 8K context. Sources: [OpenRouter model
+endpoints](https://openrouter.ai/api/v1/models/typesafe/jev-1.14/endpoints),
+[vikawork calibration study](https://github.com/vikawork/decision-models-calibration),
+[Orden, Zenodo](https://doi.org/10.5281/zenodo.24243016), [LiteLLM decisions
+benchmark](https://docs.litellm.ai/docs/decisions/benchmark), [Ollaya bench
+for winnow:e4b](https://bench.ollaya.dev/models/winnow:e4b).
 
 ## The models
 
@@ -163,7 +203,9 @@ Prices are OpenRouter list prices per million input and output tokens on
 | Claude Sonnet 5.5 | Anthropic | 1M | $2 / $10 | `default`, your session, faster `review_alt` |
 | Gemini 4 Hydrogen | Google | 1M | $1.50 / $7.50 | lower-cost `review_alt` |
 | Claude Haiku 5.5 | Anthropic | 1M | $0.10 / $0.50, more above 100k input tokens | lower-cost `default` |
-| winnow:e4b | local decision model, about 4B effective parameters | — | your hardware | `judge` |
+| winnow:e4b | local decision model, about 4B effective parameters | 8K | your hardware | `judge` |
+| TypeSafe Jev 1.14 | decision model | 262K | $0.042 / — | `judge` without a GPU |
+| Gemini Decision 1 | Google decision model | 262K | $0.10 / — | fallback `judge` |
 
 Not recommended:
 
@@ -172,6 +214,11 @@ Not recommended:
   files. Luna resolves 15% on Terminal-Bench 4.1, against 61.5% for Sol.
 - **A small model at its default effort.** GPT‑6 Luna at default effort found
   6.6% of the bugs on CodeReviewBench. Set the effort explicitly.
+- **GPT‑6 Luna Decisions as `judge`.** It is the fastest decision model, but
+  the worst calibrated: on BoolQ it gave 100% on 287 of 396 answers and was
+  wrong on 17. Overconfident "same problem" answers skip the arbiter.
+- **winnow:12b as `judge`.** It is larger than e4b but worse calibrated
+  (ECE 0.141).
 - **A general chat model as `judge`.** The judge must answer typed questions
   with probabilities. omp's judge role is meant for decision models. A
   general model may work, but this has not been tested.
