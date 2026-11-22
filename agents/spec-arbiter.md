@@ -16,7 +16,8 @@ Your task names a run directory. It holds `run.json`, `claims.json` and
 2. Read `skill://speckit-review/references/passes.md`, section 1, and run the
    `intent` pass unless `run.json` leaves it out.
 3. Read the artifacts in full. Read the project rules that exist: `AGENTS.md`
-   files, the constitution, the ADR index and the glossary.
+   files, the constitution, the ADR index and the glossary. Judge by the
+   rules at `base`. `run.json` lists the rules the branch proposes.
 4. Re-check candidates as `report.md` describes. Decide from the repository,
    not from how confident a verifier sounds. Do not change a tracked file.
 5. Write `findings.json` and `report.md` to the run directory. Check that

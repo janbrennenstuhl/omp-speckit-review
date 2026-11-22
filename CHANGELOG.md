@@ -17,5 +17,6 @@ First version, 0.1.0. Not released yet.
 - `install.sh` as a fallback to the omp plugin system.
 - Eval harness under `evals/`.
 - User documentation under `docs/`, MIT license, and the standard repository files.
+- Checks carried over from an architecture review: facts stored a second time, statements the feature makes false, consumers followed to their final outcome, the value a check reads against the value used, inputs that almost match, absolutes, examples that restrict nothing, missing journey tests and telemetry tasks, and second mechanisms. Rules and decision records that the branch changes count as proposals. Not measured yet.
 
 [Unreleased]: https://github.com/jbspeakr/omp-speckit-review/commits/main

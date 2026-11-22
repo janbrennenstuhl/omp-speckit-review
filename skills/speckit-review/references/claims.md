@@ -36,7 +36,15 @@ Extract these as well. They are where most false statements hide.
 - **"The existing X."** Each use claims that X exists and that there is exactly
   one of it.
 - **Lists that sound complete.** "All views that show a service" claims the
-  list that follows is complete.
+  list that follows is complete. So does a list of the cases, effects or
+  callers a change affects.
+- **Absolutes.** "Only", "never", "always", "every" and "no other" claim that
+  no counterexample exists. Record the statement as a `rule` or an
+  `invariant` and keep the absolute word in the quote.
+- **Examples that promise a protection.** An example policy, rule expression
+  or configuration snippet that the text presents as restricting something
+  claims that it can reject an input. Record one `verification` claim per
+  example.
 - **Task preconditions.** A task that edits or extends a file claims the file
   exists, or that an earlier task creates it.
 - **Test capabilities.** A task or scenario that needs a tool, an environment,
@@ -136,7 +144,7 @@ checked.
 
 | Priority | Claims |
 |---|---|
-| `1` | An `as-is` claim that names something in the repository or shows a payload of an existing endpoint. A `cross-cutting` delta. A `verification` claim that needs a tool, an environment, a browser, a fixture or a restart. An `invariant` about existing behavior. A `rule` at a security or data-loss boundary |
+| `1` | An `as-is` claim that names something in the repository or shows a payload of an existing endpoint. A `cross-cutting` delta. A `verification` claim that needs a tool, an environment, a browser, a fixture or a restart. An `invariant` about existing behavior. A `rule` at a security or data-loss boundary, including an absolute and an example that promises a protection there |
 | `2` | Every other `rule`, `delta`, `invariant`, `verification` and `deferred` claim |
 | `3` | `scope` claims, and `as-is` claims about the document or the process |
 
@@ -148,8 +156,8 @@ checked.
    thing, not one sentence. Extract every `rule` that carries a requirement
    identifier.
 3. From the supporting files (`research.md`, `data-model.md`, `contracts/`,
-   `quickstart.md`, checklists), extract only what the three main artifacts do
-   not already say. Add their lines to `also_at` otherwise.
+   `quickstart.md`, checklists, decision record drafts), extract only what the
+   three main artifacts do not already say. Add their lines to `also_at` otherwise.
 4. Do not judge. Do not read the code. A claim that looks obviously true is
    still a claim.
 5. Do not extract pure headings, template boilerplate, checklist bookkeeping,

@@ -87,7 +87,7 @@ time is `minor`.
 
 | Bucket | Meaning |
 |---|---|
-| `auto` | One correct edit to the artifacts exists and needs no decision. A wrong field name in an example is `auto` |
+| `auto` | One correct edit to the artifacts exists and needs no decision. A wrong field name in an example is `auto`. An edit to a contract file, a decision record or a project rule is never `auto` |
 | `proposed` | A concrete change exists, but it alters scope, a contract, a security decision or a design choice that has a real alternative. Give the alternative |
 | `question` | No concrete change is possible without an answer from the author |
 
