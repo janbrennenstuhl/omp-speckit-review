@@ -4,6 +4,9 @@
 # profile you use). Replace every <placeholder> with a model ID that
 # `omp models` lists on your machine.
 #
+# Recommended models for each role, with Best results, Fastest and Budget
+# setups: docs/models.md.
+#
 # The skill and its agents name roles only. Custom roles start with review_
 # and mean the same seat as in omp-branch-review, so one config serves both.
 #
@@ -24,8 +27,8 @@ modelRoles:
   review_alt: <provider>/<model-b>:high
 
   # Arbiter and intent pass (spec-arbiter). Optional. If unset, the arbiter
-  # uses @slow. Set it to another family than slow if reports lean toward the
-  # first verifier.
+  # uses @slow. Setting it lets the arbiter use a stronger or different model
+  # than the first verifier.
   # review_verify: <provider>/<model>:high
 
   # Typed judgments: routing, merging, evidence gate. A local decision model

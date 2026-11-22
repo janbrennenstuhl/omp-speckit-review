@@ -30,15 +30,17 @@ fallback.
 
 ## Recommended setup
 
-These are starting points from the models listed below. **None of these
-pairings has been measured.** The recorded eval runs do not say which models
-they used. Treat this page as advice, and tell us what worked.
+These picks are reasoned from the OpenRouter catalog and public benchmarks as
+of November 2026: Artificial Analysis, Terminal-Bench 4.1, and the code review
+boards CodePanel, CodeReviewBench and cross-review. **None of these pairings
+has been measured on this skill.** The recorded eval runs do not say which
+models they used. Treat this page as advice, and tell us what worked.
 
 | Role | Model | Thinking | Why |
 |---|---|---|---|
-| `slow` | **Claude Opus 5.5** | high | The strongest code reader in this list. The first verifier reads a lot of code and must quote the exact line. The arbiter needs the best judgment you have and re-reads the code for every contested finding |
-| `review_alt` | **GPT‑6.2 Sol** | high | A strong coding model from another family. Two verifiers that share a family tend to miss the same things |
-| `review_verify` | unset | — | The arbiter stays on `slow`. See below for when to set it |
+| `slow` | **GPT‑6.2 Sol** | high | The first verifier reads a lot of code and must quote the exact line. On public review benchmarks GPT‑6.1 Sol is level with Opus 5.5 (89% against 90% of bugs caught on CodePanel) with fewer false alarms, and Sol uses far fewer tokens per agentic task |
+| `review_alt` | **Claude Opus 5.5** | high | The strongest code reader from the other family. Two verifiers that share a family tend to miss the same things |
+| `review_verify` | **Claude Opus 5.5** | high | The arbiter needs the best judgment you have and re-reads the code for every contested finding. It is one agent, so a strong model costs little. Published cross-model studies found Claude the better checker of OpenAI output than the reverse |
 | `default` | **Claude Sonnet 5.5** | medium | Claim extraction is careful reading at volume, often 200 to 300 claims. Sonnet is fast and half the price of Opus |
 | `judge` | **winnow:e4b**, local | — | A small decision model built for typed answers with a probability. It runs locally at no API cost |
 | your session | Claude Sonnet 5.5 or Opus 5.5 | — | The lead follows the playbook and merges. Sonnet is enough; use Opus if runs stop early |
@@ -47,10 +49,11 @@ they used. Treat this page as advice, and tell us what worked.
 # ~/.omp/agent/config.yml
 # Check the exact provider and model names with `omp models`.
 modelRoles:
-  slow:       anthropic/claude-opus-5-5:high
-  review_alt: openai/gpt-6.2-sol:high
-  default:    anthropic/claude-sonnet-5-5:medium
-  judge:      <local-provider>/winnow:e4b
+  slow:          openai/gpt-6.2-sol:high
+  review_alt:    anthropic/claude-opus-5-5:high
+  review_verify: anthropic/claude-opus-5-5:high
+  default:       anthropic/claude-sonnet-5-5:medium
+  judge:         <local-provider>/winnow:e4b
 
 retry:
   fallbackChains:
@@ -58,36 +61,84 @@ retry:
 ```
 
 The full example with comments is in
-[`config/roles.example.yml`](../config/roles.example.yml).
+[`config/roles.example.yml`](../config/roles.example.yml). The same roles mean
+the same seats in [branch-review](https://github.com/jbspeakr/omp-branch-review),
+so one config serves both skills.
 
-### The arbiter and the first verifier share a family
+`slow` and `default` are omp's standard roles, so setting them changes other
+omp work too. To change only this skill, pin `spec-probe-a` and `spec-claims`
+with `task.agentModelOverrides`.
 
-In the setup above, the first verifier and the arbiter both run on `slow`. The
-arbiter could favor the first verifier's findings. Two rules limit this. A
-finding needs a cited line that the arbiter re-reads, and a dropped finding
-needs a written reason. If the reports still lean toward verifier A, set
-`review_verify` to GPT‑6.2 Sol and compare.
+### Why the arbiter has its own role here
+
+The arbiter shares the family of the second verifier, not the first. The two
+verifiers cross-examine each other, so neither is favored by default, and the
+arbiter re-reads the cited line for every finding it keeps. If reports lean
+toward verifier B, set `review_verify` to GPT‑6.2 Astra and compare.
 
 ## Other setups
 
-### Lower cost
+| Role | Best results | Fastest | Budget |
+|---|---|---|---|
+| `slow` | Claude Fable 5.2 `:high` | GPT‑6.2 Sol `:medium` | GPT‑6.2 Sol `:medium` |
+| `review_alt` | Gemini 4 Carbon `:high` | Claude Sonnet 5.5 `:medium` | Gemini 4 Hydrogen `:medium` |
+| `review_verify` | GPT‑6.2 Astra `:xhigh` | Claude Opus 5.5 `:medium` | GPT‑6.2 Sol `:high` |
+| `default` | Claude Opus 5.5 `:medium` | Claude Haiku 5.5 `:medium` | Claude Haiku 5.5 `:high` |
+
+### Best results
+
+For specs that gate large or high-risk work. The two verifiers and the arbiter
+come from three different families.
 
 ```yaml
 modelRoles:
-  slow:    anthropic/claude-sonnet-5-5:high
-  default: openai/gpt-6-luna:medium
-  judge:   <local-provider>/winnow:e4b
+  slow:          anthropic/claude-fable-5-2:high
+  review_alt:    google/gemini-4-carbon:high
+  review_verify: openai/gpt-6.2-astra:xhigh
+  default:       anthropic/claude-opus-5-5:medium
+  judge:         <local-provider>/winnow:e4b
 ```
 
-Run with `probes=1`. You get one verifier, no cross-examination and no second
-family. GPT‑6 Luna is cheap enough for extraction. Check `claims.json` once:
-if obvious statements are missing, move `default` back to Sonnet.
+Fable 5.2 costs several times as much as Opus 5.5 per task. If that is too
+much, use Opus 5.5 at `xhigh` for `slow`. Gemini 4 Carbon is at an
+introductory price that is reported to double in December 2026.
+
+### Fastest
+
+Lower effort saves more time than a smaller model.
+
+```yaml
+modelRoles:
+  slow:          openai/gpt-6.2-sol:medium
+  review_alt:    anthropic/claude-sonnet-5-5:medium
+  review_verify: anthropic/claude-opus-5-5:medium
+  default:       anthropic/claude-haiku-5-5:medium
+```
+
+Run with `judge=off` to skip the judge round trip.
+
+### Budget
+
+Keeps two verifiers from two families. The arbiter shares a family with the
+first verifier here; it still re-reads every cited line.
+
+```yaml
+modelRoles:
+  slow:          openai/gpt-6.2-sol:medium
+  review_alt:    google/gemini-4-hydrogen:medium
+  review_verify: openai/gpt-6.2-sol:high
+  default:       anthropic/claude-haiku-5-5:high
+```
+
+Check `claims.json` once: if obvious statements are missing, move `default`
+back to Sonnet. Running with `probes=1` roughly halves the verifier cost, but
+you lose the second verifier, the cross-examination and the second family.
 
 ### One provider only
 
 Use the strongest model for `slow`, and a second model of the same provider
 for `review_alt`, such as Opus 5.5 with Sonnet 5.5, or GPT‑6.2 Sol
-with GPT‑6 Luna. You still get a second independent read, but not a second
+with GPT‑6.2 Astra. You still get a second independent read, but not a second
 family. The report says so.
 
 ### No local GPU
@@ -99,21 +150,28 @@ was useful for one question only, and only that question is on by default
 
 ## The models
 
-Prices are per million input and output tokens, as listed in November 2026.
-Check them before you rely on them.
+Prices are OpenRouter list prices per million input and output tokens on
+22 November 2026. Check them before you rely on them.
 
 | Model | Family | Context | Price in / out | Fits |
 |---|---|---|---|---|
-| Claude Opus 5.5 | Anthropic | 1M | $4 / $20 | `slow` |
-| Claude Sonnet 5.5 | Anthropic | 1M | $2 / $10 | `default`, your session, lower-cost `slow` |
-| GPT‑6.2 Sol | OpenAI | 1.05M | about $2 / $10, not confirmed | `review_alt`, `review_verify` |
-| GPT‑6 Luna | OpenAI | 1.05M | $0.10 / $0.50 | lower-cost `default` |
+| Claude Fable 5.2 | Anthropic | 1M | $8 / $40 | Best results `slow` |
+| GPT‑6.2 Astra | OpenAI | 1.05M | $8 / $40 | Best results `review_verify` |
+| Claude Opus 5.5 | Anthropic | 1M | $4 / $20 | `review_alt`, `review_verify` |
+| Gemini 4 Carbon | Google | 1M | $2 / $10, introductory | Best results `review_alt` |
+| GPT‑6.2 Sol | OpenAI | 1.05M | $2 / $10, more above 272k input tokens | `slow`, lower-cost `review_verify` |
+| Claude Sonnet 5.5 | Anthropic | 1M | $2 / $10 | `default`, your session, faster `review_alt` |
+| Gemini 4 Hydrogen | Google | 1M | $1.50 / $7.50 | lower-cost `review_alt` |
+| Claude Haiku 5.5 | Anthropic | 1M | $0.10 / $0.50, more above 100k input tokens | lower-cost `default` |
 | winnow:e4b | local decision model, about 4B effective parameters | — | your hardware | `judge` |
 
 Not recommended:
 
-- **GPT‑6 Luna as a verifier.** It is built for short, high-volume tasks. A
-  verifier works for many minutes across many files.
+- **GPT‑6 Luna or another small model as a verifier.** They are built for
+  short, high-volume tasks. A verifier works for many minutes across many
+  files. Luna resolves 15% on Terminal-Bench 4.1, against 61.5% for Sol.
+- **A small model at its default effort.** GPT‑6 Luna at default effort found
+  6.6% of the bugs on CodeReviewBench. Set the effort explicitly.
 - **A general chat model as `judge`.** The judge must answer typed questions
   with probabilities. omp's judge role is meant for decision models. A
   general model may work, but this has not been tested.

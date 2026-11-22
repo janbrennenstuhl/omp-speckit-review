@@ -76,10 +76,11 @@ The plugin is called `omp-speckit-review`. The skill it provides is
 
 ```yaml
 modelRoles:
-  slow:       anthropic/claude-opus-5-5:high     # first verifier, arbiter
-  review_alt: openai/gpt-6.2-sol:high            # second verifier, other family
-  default:    anthropic/claude-sonnet-5-5:medium # claim extraction
-  judge:      <local-provider>/winnow:e4b        # optional, local
+  slow:          openai/gpt-6.2-sol:high            # first verifier
+  review_alt:    anthropic/claude-opus-5-5:high     # second verifier, other family
+  review_verify: anthropic/claude-opus-5-5:high     # arbiter
+  default:       anthropic/claude-sonnet-5-5:medium # claim extraction
+  judge:         <local-provider>/winnow:e4b        # optional, local
 ```
 
 Check the names with `omp models`. Why these, and cheaper setups:
@@ -171,14 +172,15 @@ arguments. All arguments and defaults: [Usage](docs/usage.md).
 
 | Role | Job | Start with |
 |---|---|---|
-| `slow` | First verifier and arbiter | Claude Opus 5.5 |
-| `review_alt` | Second verifier, another family | GPT‑6.2 Sol |
-| `review_verify` | Arbiter, if it should not share a family with `slow`. Optional | unset, or GPT‑6.2 Sol |
+| `slow` | First verifier, and arbiter if `review_verify` is unset | GPT‑6.2 Sol |
+| `review_alt` | Second verifier, another family | Claude Opus 5.5 |
+| `review_verify` | Arbiter. Optional | Claude Opus 5.5 |
 | `default` | Claim extraction | Claude Sonnet 5.5 |
 | `judge` | Duplicate detection, optional | winnow:e4b, local |
 
-These are starting points, not measured results. Lower-cost and
-single-provider setups are in [Models](docs/models.md).
+These are starting points reasoned from public benchmarks, not measured
+results. Best results, Fastest, Budget and single-provider setups are in
+[Models](docs/models.md).
 
 ## Status
 
