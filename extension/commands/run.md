@@ -15,7 +15,7 @@ $ARGUMENTS
    the skill resolves the feature directory itself.
 2. If `skill://speckit-review` cannot be read, the omp plugin is not
    installed. Tell the user to install it from
-   `https://github.com/jbspeakr/omp-speckit-review` and stop. Do not run a review
+   `https://github.com/janbrennenstuhl/omp-speckit-review` and stop. Do not run a review
    without the skill.
 
 This command only starts the review. All instructions are in the skill.

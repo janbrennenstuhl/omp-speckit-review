@@ -12,7 +12,7 @@ speckit-review is the review gate between planning and building in a
 specify → plan → tasks → speckit-review → implement → converge → branch-review → PR
 ```
 
-[branch-review](https://github.com/jbspeakr/omp-branch-review) is the sibling
+[branch-review](https://github.com/janbrennenstuhl/omp-branch-review) is the sibling
 gate at the other end: it reviews the code that was built, before you merge.
 
 ## speckit-review and the Spec Kit checks

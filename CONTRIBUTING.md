@@ -18,7 +18,7 @@ By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Security 
 ## Set up
 
 ```sh
-git clone https://github.com/jbspeakr/omp-speckit-review.git
+git clone https://github.com/janbrennenstuhl/omp-speckit-review.git
 cd omp-speckit-review
 omp plugin link .
 ```

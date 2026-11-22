@@ -14,7 +14,7 @@ There are two parts:
 ## 1. The omp plugin
 
 ```sh
-git clone https://github.com/jbspeakr/omp-speckit-review
+git clone https://github.com/janbrennenstuhl/omp-speckit-review
 omp plugin link ./omp-speckit-review
 ```
 
