@@ -4,22 +4,29 @@
 # profile you use). Replace every <placeholder> with a model ID that
 # `omp models` lists on your machine.
 #
+# The skill and its agents name roles only. Custom roles start with review_
+# and mean the same seat as in omp-branch-review, so one config serves both.
+#
 # The skill and its agents name roles only. No model ID appears in the skill,
 # so you change models here and nowhere else.
 
 modelRoles:
-  # First verifier. Use your strongest model for reading code.
-  # If unset, spec-probe-a falls through to @slow.
-  reviewa: <provider>/<model-a>:high
+  # First verifier (spec-probe-a) and, unless review_verify is set, the
+  # arbiter. These use omp's standard slow role, then default: no custom
+  # role needed. Use your strongest model for reading code. Setting slow here
+  # also changes it for other omp work, so leave it out if it already fits.
+  # slow: <provider>/<model-a>:high
 
-  # Second verifier. Use a model from a DIFFERENT family than reviewa. The
-  # value of the second verifier is that it makes different mistakes.
-  # If unset, spec-probe-b falls through to @default: you still get a second
+  # Second verifier (spec-probe-b). Use a model from a DIFFERENT family than
+  # slow. The value of the second verifier is that it makes different
+  # mistakes. If unset, it falls through to @default: you still get a second
   # independent read, but not a second model family.
-  reviewb: <provider>/<model-b>:high
+  review_alt: <provider>/<model-b>:high
 
-  # Arbiter and intent pass (spec-arbiter uses @slow).
-  # slow: <provider>/<model>:high
+  # Arbiter and intent pass (spec-arbiter). Optional. If unset, the arbiter
+  # uses @slow. Set it to another family than slow if reports lean toward the
+  # first verifier.
+  # review_verify: <provider>/<model>:high
 
   # Typed judgments: routing, merging, evidence gate. A local decision model
   # fits here. Leave unset to skip the judge steps.

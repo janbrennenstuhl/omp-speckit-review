@@ -192,7 +192,7 @@ the error text: `{"judge": "warm-up failed three times: connection refused"}`.
 | Missing | What to do |
 |---|---|
 | Task tool or the agents | Run the steps in this session, one pass at a time |
-| `@reviewb` role or `probes=1` | One probe, no cross-examination |
+| `@review_alt` role or `probes=1` | One probe, no cross-examination |
 | Eval tool or `judge` role, or `judge=off` | Ask no judge question. Decide duplicates by the J2 rules alone and mark the open pairs `possible_duplicate_of`. Send every candidate to the arbiter as `contested` |
 | Judge answers slowly or fails often | Back off as "Load control" says. Record `judge-partial`. Never retry in a loop |
 | `plan.md` and `tasks.md` | Run `intent`, `ground-truth`, `semantics`, `governance` only |

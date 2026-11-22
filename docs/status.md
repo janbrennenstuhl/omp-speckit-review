@@ -23,8 +23,9 @@ Details and every run: [evals/README.md](../evals/README.md#results-so-far).
 
 ## Not confirmed
 
-- Which model each role alias resolved to (`model: "@reviewa, @slow"`). If
-  `reviewa` or `reviewb` is unset, the verifier silently uses the fallback.
+- Which model each role alias resolved to (`model: "@review_alt, @default"`).
+  If `review_alt` or `review_verify` is unset, the agent silently uses the
+  fallback.
 - The `--max-cost` flag.
 - `omp plugin link` of this repository. The first eval runs used the links of
   `install.sh`. The omp source shows that a linked package with an `omp`

@@ -98,7 +98,7 @@ part, because it changes how far you can rely on the result.
 
 | Missing | What happens |
 |---|---|
-| `reviewb`, or `probes=1` | One verifier, no cross-examination |
+| `review_alt`, or `probes=1` | One verifier, no cross-examination |
 | `judge`, or `judge=off` | The arbiter decides every duplicate pair |
 | Subagents | Your session runs the passes itself, one at a time |
 | `plan.md` and `tasks.md` | Only the passes that need `spec.md` run |
