@@ -26,6 +26,11 @@ Details and every run: [evals/README.md](../evals/README.md#results-so-far).
 - Which model each role alias resolved to (`model: "@review_alt, @default"`).
   If `review_alt` or `review_verify` is unset, the agent silently uses the
   fallback.
+- That `spec-claims` (`model: "@default, @slow"`) now gets the effort of the
+  `default` role. The omp 19.1.0 source shows that only a lone `@default`
+  inherits the lead's model, and a probe confirmed that `spec-probe-b`'s list
+  reaches `default` with its effort. The new selector of `spec-claims` was
+  read, not run.
 - The `--max-cost` flag.
 - `omp plugin link` of this repository. The first eval runs used the links of
   `install.sh`. The omp source shows that a linked package with an `omp`
