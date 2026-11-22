@@ -1,23 +1,30 @@
 {
   "name": "omp-speckit-review",
   "version": "0.1.0",
-  "description": "Review a Spec Kit feature (spec, plan, tasks) against the repository it will change, before implementation.",
   "private": true,
-  "license": "UNLICENSED",
+  "description": "Spec review skill for oh-my-pi that checks a Spec Kit feature (spec, plan, tasks) against the repository it will change, before implementation.",
+  "keywords": [
+    "oh-my-pi",
+    "omp",
+    "omp-plugin",
+    "spec-kit",
+    "spec-review",
+    "ai-agents"
+  ],
+  "homepage": "https://github.com/jbspeakr/omp-speckit-review#readme",
+  "bugs": "https://github.com/jbspeakr/omp-speckit-review/issues",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jbspeakr/omp-speckit-review.git"
   },
-  "keywords": [
-    "omp-plugin",
-    "spec-kit",
-    "review"
-  ],
+  "license": "MIT",
+  "author": "Jan Brennenstuhl (https://github.com/jbspeakr)",
   "files": [
     "skills/",
     "agents/",
     "config/",
-    "README.md"
+    "README.md",
+    "LICENSE.md"
   ],
   "omp": {}
 }

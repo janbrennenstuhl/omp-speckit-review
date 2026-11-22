@@ -1,5 +1,7 @@
 # Installation
 
+[← Back to README](../README.md)
+
 You need [omp](https://github.com/can1357/oh-my-pi) and git.
 
 There are two parts:
