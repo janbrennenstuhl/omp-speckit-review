@@ -1,5 +1,7 @@
 # Usage
 
+[← Back to README](../README.md)
+
 ## Run a review
 
 In a repository that uses Spec Kit, on the feature branch:

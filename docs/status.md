@@ -1,5 +1,7 @@
 # Status and known gaps
 
+[← Back to README](../README.md)
+
 omp-speckit-review is **v0**. It runs end to end on omp, headless, with both
 verifiers, the judge and the arbiter. It has been measured on one case only.
 

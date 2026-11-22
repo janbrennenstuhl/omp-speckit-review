@@ -1,5 +1,7 @@
 # Models
 
+[← Back to README](../README.md)
+
 The skill names **roles**, never models. You pick a model for each role once,
 in your omp config. This page says what each role does, what it needs, and
 which models to start with.
