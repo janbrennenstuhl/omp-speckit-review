@@ -76,11 +76,10 @@ The plugin is called `omp-speckit-review`. The skill it provides is
 
 ```yaml
 modelRoles:
-  reviewa: anthropic/claude-opus-5-5:high     # first verifier
-  reviewb: openai/gpt-6.2-sol:high            # second verifier, other family
-  slow:    anthropic/claude-opus-5-5:high     # arbiter
-  default: anthropic/claude-sonnet-5-5:medium # claim extraction
-  judge:   <local-provider>/winnow:e4b        # optional, local
+  slow:       anthropic/claude-opus-5-5:high     # first verifier, arbiter
+  review_alt: openai/gpt-6.2-sol:high            # second verifier, other family
+  default:    anthropic/claude-sonnet-5-5:medium # claim extraction
+  judge:      <local-provider>/winnow:e4b        # optional, local
 ```
 
 Check the names with `omp models`. Why these, and cheaper setups:
@@ -172,9 +171,9 @@ arguments. All arguments and defaults: [Usage](docs/usage.md).
 
 | Role | Job | Start with |
 |---|---|---|
-| `reviewa` | First verifier | Claude Opus 5.5 |
-| `reviewb` | Second verifier, another family | GPT‑6.2 Sol |
-| `slow` | Arbiter | Claude Opus 5.5 |
+| `slow` | First verifier and arbiter | Claude Opus 5.5 |
+| `review_alt` | Second verifier, another family | GPT‑6.2 Sol |
+| `review_verify` | Arbiter, if it should not share a family with `slow`. Optional | unset, or GPT‑6.2 Sol |
 | `default` | Claim extraction | Claude Sonnet 5.5 |
 | `judge` | Duplicate detection, optional | winnow:e4b, local |
 

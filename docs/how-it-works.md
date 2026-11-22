@@ -32,9 +32,9 @@ flowchart LR
 | 1 | lead (your session) | your model | Resolves the feature directory, head and base |
 | 2 | `spec-claims` | `default` | Extracts every claim from the artifacts, without reading code |
 | 3 | lead | — | Keeps the extractor's tags for cross-cutting changes |
-| 4 | `spec-probe-a`, `spec-probe-b` | `reviewa`, `reviewb` | Two verifiers check the claims against the repository, blind to each other |
-| 5 | lead and both verifiers | `judge`, `reviewa`, `reviewb` | Merges duplicates. Each verifier tries to disprove the other's findings |
-| 6 | `spec-arbiter` | `slow` | Runs the intent pass, re-checks contested findings, sets severity, writes the report |
+| 4 | `spec-probe-a`, `spec-probe-b` | `slow`, `review_alt` | Two verifiers check the claims against the repository, blind to each other |
+| 5 | lead and both verifiers | `judge`, `slow`, `review_alt` | Merges duplicates. Each verifier tries to disprove the other's findings |
+| 6 | `spec-arbiter` | `review_verify`, else `slow` | Runs the intent pass, re-checks contested findings, sets severity, writes the report |
 
 ## Six passes
 

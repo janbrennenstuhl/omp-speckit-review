@@ -96,8 +96,12 @@ always optional for correctness, because the arbiter re-checks everything the
 judge does not settle. So giving up on the judge early costs arbiter time,
 not findings.
 
-**Roles, not models.** The skill and agents name omp roles (`reviewa`,
-`reviewb`, `slow`, `judge`, `default`). Models are set in the user's config.
+**Roles, not models.** The skill and agents name omp roles (`slow`,
+`default`, `judge`, `review_alt`, `review_verify`). Models are set in the
+user's config. The first verifier uses the standard `slow` role, so a user who
+sets nothing still gets a full review. Custom roles exist only for seats that
+differ on purpose, start with `review_`, and mean the same seat as in
+omp-branch-review.
 The repository stays free of model IDs and keeps working as models change.
 
 **Thin agents, one playbook.** The agent files hold a name, a role and a few

@@ -3,7 +3,7 @@ name: spec-probe-a
 description: First verifier of the speckit-review skill. Checks a Spec Kit feature's claims against the repository (ground truth, blast radius, semantics, feasibility, governance) and returns candidate findings with evidence. Also runs rebuttals of another verifier's candidates.
 tools: read, grep, find, bash, write, task
 spawns: explore
-model: "@reviewa, @slow"
+model: "@slow, @default"
 ---
 
 You verify the claims of one Spec Kit feature against the repository it will

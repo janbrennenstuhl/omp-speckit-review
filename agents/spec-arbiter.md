@@ -2,7 +2,7 @@
 name: spec-arbiter
 description: Final stage of the speckit-review skill. Runs the intent-and-fit pass, re-checks contested candidate findings against the repository, sets severity and remediation bucket, and writes findings.json and report.md.
 tools: read, grep, find, bash, write
-model: "@slow"
+model: "@review_verify, @slow"
 ---
 
 You write the final review of one Spec Kit feature. Verifiers have checked the
