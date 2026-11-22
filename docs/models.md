@@ -9,7 +9,7 @@ which models to start with.
 The first verifier has no custom role. It uses omp's standard `slow` role, so
 a config that sets nothing still gives a full review. Custom roles exist only
 for seats that should differ from `slow` on purpose. They start with
-`review_`, and [branch-review](https://github.com/jbspeakr/omp-branch-review)
+`review_`, and [branch-review](https://github.com/janbrennenstuhl/omp-branch-review)
 uses the same names for the same seats, so one config serves both skills.
 
 ## The roles
@@ -62,7 +62,7 @@ retry:
 
 The full example with comments is in
 [`config/roles.example.yml`](../config/roles.example.yml). The same roles mean
-the same seats in [branch-review](https://github.com/jbspeakr/omp-branch-review),
+the same seats in [branch-review](https://github.com/janbrennenstuhl/omp-branch-review),
 so one config serves both skills.
 
 `slow` and `default` are omp's standard roles, so setting them changes other

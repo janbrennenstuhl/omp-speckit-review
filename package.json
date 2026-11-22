@@ -11,11 +11,11 @@
     "spec-review",
     "ai-agents"
   ],
-  "homepage": "https://github.com/jbspeakr/omp-speckit-review#readme",
-  "bugs": "https://github.com/jbspeakr/omp-speckit-review/issues",
+  "homepage": "https://github.com/janbrennenstuhl/omp-speckit-review#readme",
+  "bugs": "https://github.com/janbrennenstuhl/omp-speckit-review/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jbspeakr/omp-speckit-review.git"
+    "url": "git+https://github.com/janbrennenstuhl/omp-speckit-review.git"
   },
   "license": "MIT",
   "author": "Jan Brennenstuhl (https://github.com/jbspeakr)",

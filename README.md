@@ -23,7 +23,7 @@ and cites the line.
 [Usage](docs/usage.md) ·
 [Spec Kit](docs/spec-kit.md)
 
-<sub>By [Jan Brennenstuhl](https://www.janbrennenstuhl.eu) · Sibling skill: [branch-review](https://github.com/jbspeakr/omp-branch-review)</sub>
+<sub>By [Jan Brennenstuhl](https://www.janbrennenstuhl.eu) · Sibling skill: [branch-review](https://github.com/janbrennenstuhl/omp-branch-review)</sub>
 
 </div>
 
@@ -33,7 +33,7 @@ and cites the line.
 
 Two read-only review gates for Spec Kit on
 [oh-my-pi](https://github.com/can1357/oh-my-pi) (omp). **speckit-review checks
-the plan before you build.** [branch-review](https://github.com/jbspeakr/omp-branch-review)
+the plan before you build.** [branch-review](https://github.com/janbrennenstuhl/omp-branch-review)
 checks the build before you merge.
 
 ```mermaid
@@ -65,7 +65,7 @@ does the same, and every finding must cite the line.**
 **1. Install the omp plugin**
 
 ```sh
-git clone https://github.com/jbspeakr/omp-speckit-review
+git clone https://github.com/janbrennenstuhl/omp-speckit-review
 omp plugin link ./omp-speckit-review
 ```
 
@@ -246,7 +246,7 @@ Not today. The skill relies on omp's subagents, model roles and judge.
 
 ## Sibling skill
 
-**[branch-review](https://github.com/jbspeakr/omp-branch-review)** reviews the
+**[branch-review](https://github.com/janbrennenstuhl/omp-branch-review)** reviews the
 code your branch built, before you open the pull request. Six reviewers read
 the change, and a verifier tries to refute every finding. Run it after
 `/speckit.implement` and `/speckit.converge`.
