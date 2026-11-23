@@ -56,7 +56,6 @@ Run before every commit:
 ```sh
 python3 -m unittest discover -s evals/tests
 python3 evals/eval.py validate
-bash -n install.sh
 ```
 
 ## Change the documentation

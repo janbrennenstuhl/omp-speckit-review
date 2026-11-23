@@ -33,31 +33,6 @@ Remove it:
 omp plugin uninstall omp-speckit-review
 ```
 
-### Without the plugin system
-
-`install.sh` links the skill into `~/.omp/agent/skills/` and the agents into
-`~/.omp/agent/agents/` instead. It needs bash.
-
-```sh
-cd omp-speckit-review
-./install.sh
-```
-
-| Option | Effect |
-|---|---|
-| `--copy` | Copy instead of linking |
-| `--dir <path>` | Install into another omp agent directory or profile |
-| `--force` | Move a real file or directory that is in the way to `~/.omp/agent/.speckit-review-backup/`, then install |
-| `--uninstall` | Remove what the script installed |
-| `--dry-run` | Show what would happen |
-
-The script replaces an existing link, for example one left by another clone.
-It stops when a real file or directory is in the way, unless you pass
-`--force`.
-
-Use the plugin **or** the script, not both. Two copies of the skill make omp
-rename one of them.
-
 ## 2. Model roles
 
 Set a model for each role in `~/.omp/agent/config.yml`. See
