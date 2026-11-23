@@ -20,22 +20,28 @@ Details and every run: [omp-review-evals](https://github.com/janbrennenstuhl/omp
 - The agents, linked into `~/.omp/agent/agents/`, are found and dispatched.
 - A run writes a valid `findings.json` whose cited paths, lines and quotes all
   exist.
+- **`--max-cost`** (omp 19.1.0, probe of 22 November 2026). A capped headless
+  run exits with status 3 and prints a `cost-gate` notice. The cap covers
+  subagents. The cap is checked before each request, so a request that is
+  already running can take spend past the cap.
+- **Which model served each agent is recorded.** The result of omp's `task`
+  tool names, for each agent, the model and thinking level it ran on. When
+  `review_alt` is unset or `null`, `spec-probe-b` falls through to
+  `@default`. The result shows this, but omp gives no warning. Probe of
+  22 November 2026, one run with trivial tasks, not a full review.
+- **`spec-claims` gets the effort of the `default` role** with
+  `model: "@default, @slow"`. In a probe of 23 November 2026 (omp 19.1.0,
+  trivial tasks, not a full review) it resolved through `default` at the
+  role's thinking level. With the old lone `@default` it had run on the
+  lead's model at another level.
 
 ## Not confirmed
 
-- Which model each role alias resolved to (`model: "@review_alt, @default"`).
-  If `review_alt` or `review_verify` is unset, the agent silently uses the
-  fallback.
-- That `spec-claims` (`model: "@default, @slow"`) now gets the effort of the
-  `default` role. The omp 19.1.0 source shows that only a lone `@default`
-  inherits the lead's model, and a probe confirmed that `spec-probe-b`'s list
-  reaches `default` with its effort. The new selector of `spec-claims` was
-  read, not run.
-- The `--max-cost` flag.
-- `omp plugin link` of this repository. The first eval runs used symlinks made
-  by a script that has since been removed. The omp source shows that a linked package with an `omp`
-  field in `package.json` contributes `skills/` and `agents/`, and keeps the
-  agents' `model` selectors. It was read, not run.
+- `omp plugin link` of this repository, for the skill. The first eval runs
+  used symlinks made by a script that has since been removed. In a probe of
+  22 November 2026, omp found and dispatched the linked agents and kept
+  their `model` selectors. That the linked `skills/` directory serves
+  `skill://speckit-review` was not tested: the probe read no skill file.
 - The Spec Kit extension. The tests check `extension/extension.yml` against
   the rules of Spec Kit's manifest validator, but `specify extension add
   --dev` has not been run. Not checked: that the command lands in
