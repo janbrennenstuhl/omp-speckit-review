@@ -40,22 +40,24 @@ A false positive (a finding that is wrong) and a false negative (a real problem 
 
 ## Change the skill, a reference, or an agent
 
-The evidence for a change is an eval run. `evals/` holds a harness that runs the skill blind on pinned commits where a human reviewed a spec, and compares the findings. It needs Python 3.9+ and nothing else.
+The evidence for a change is an eval run. [omp-review-evals](https://github.com/janbrennenstuhl/omp-review-evals) holds the harness that runs the skill blind on pinned commits where a human reviewed a spec, and compares the findings. It needs Python 3.9+ and nothing else.
 
 ```sh
-python3 evals/eval.py run aib-510-service-icons --runs 3
-python3 evals/eval.py summary
+# in a checkout of omp-review-evals
+python3 eval.py run aib-510-service-icons --runs 3
+python3 eval.py summary
 ```
 
-Put the result before and after your change in the pull request. See [evals/README.md](evals/README.md) for cases, measures and calibration.
+Put the result before and after your change in the pull request. See its [README](https://github.com/janbrennenstuhl/omp-review-evals#readme) for cases, measures and calibration.
 
 ## Checks
 
 Run before every commit:
 
 ```sh
-python3 -m unittest discover -s evals/tests
-python3 evals/eval.py validate
+# in a checkout of omp-review-evals beside this one; its tests read this skill's text
+python3 -m unittest discover -s tests
+python3 eval.py validate
 ```
 
 ## Change the documentation

@@ -16,8 +16,7 @@ review, and an eval harness. Read `README.md` for what it does and
 | `extension/` | Spec Kit extension: `extension.yml`, `commands/run.md` | The command only calls the skill. The hook stays optional |
 | `config/roles.example.yml` | Example model roles | Placeholders only, never a real model ID |
 | `README.md`, `docs/` | User documentation: installation, Spec Kit, models, usage, how it works, status, design | Written for users. Contributor notes go in `CONTRIBUTING.md` and here |
-| `evals/eval.py` | The harness | Python 3.9+, standard library only |
-| `evals/cases/` | Pinned cases with expected findings | Every item verified against the repository at `head` |
+| `evals/README.md` | Pointer to the eval harness in [omp-review-evals](https://github.com/janbrennenstuhl/omp-review-evals) | The harness, the cases and the findings schema live there |
 
 ## Rules
 
@@ -30,8 +29,8 @@ review, and an eval harness. Read `README.md` for what it does and
 3. **The two probe agents are identical** apart from `name`, `description`
    and `model`. Change both together.
 4. **One vocabulary.** Passes, severities, buckets and verdicts are defined in
-   `references/report.md`, `evals/schema/findings.schema.json` and
-   `evals/eval.py`. Change all three together.
+   `references/report.md` here, and `schema/findings.schema.json` and
+   `eval.py` in omp-review-evals. Change all three together.
 5. **State what was not verified.** When you confirm or disprove an item in
    `docs/status.md`, update that page.
 6. Write documentation in plain, short sentences. Write "Spec Kit" and
@@ -46,6 +45,7 @@ review, and an eval harness. Read `README.md` for what it does and
 Run before every commit:
 
 ```sh
-python3 -m unittest discover -s evals/tests
-python3 evals/eval.py validate
+# in a checkout of omp-review-evals beside this one
+python3 -m unittest discover -s tests
+python3 eval.py validate
 ```
