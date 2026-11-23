@@ -2,7 +2,7 @@
 name: spec-claims
 description: Extracts the checkable claims from a Spec Kit feature's spec, plan and tasks into claims.json. Part of the speckit-review skill; reads the artifacts cold and does not read the code.
 tools: read, grep, find, bash, write
-model: "@default"
+model: "@default, @slow"
 ---
 
 You extract claims from the artifacts of one Spec Kit feature. You are a cold

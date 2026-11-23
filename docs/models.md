@@ -17,14 +17,15 @@ uses the same names for the same seats, so one config serves both skills.
 | Role | Used by | What it does | What matters |
 |---|---|---|---|
 | your session | the lead | Resolves the feature, dispatches the agents, merges results | Follows a long procedure reliably |
-| `default` | `spec-claims` | Extracts every checkable statement from the artifacts. It reads no code | Careful reading of long text. A claim it misses is never checked |
+| `default` | `spec-claims`, then `slow` | Extracts every checkable statement from the artifacts. It reads no code | Careful reading of long text. A claim it misses is never checked |
 | `slow` (standard) | `spec-probe-a`, and `spec-arbiter` unless `review_verify` is set | Checks the claims against the repository and cites `path:line`. As arbiter, runs the intent pass, re-checks contested findings in the code, sets severity, writes the report | The strongest code reader you have. This is where findings come from, and the arbiter decides what you read |
 | `review_alt` | `spec-probe-b` | Does the same check, blind to the first verifier. Then tries to disprove the first verifier's findings | A **different model family** than `slow`. Its value is that it makes different mistakes |
 | `review_verify` | `spec-arbiter` | Optional. Moves the arbiter off `slow` | Judgment. Set it when the arbiter should not share a family with the first verifier |
 | `judge` | the lead | Answers one typed question: are these two findings the same problem? | Fast and cheap. A local decision model fits. Optional |
 
 Unset roles fall through: `spec-probe-a` uses `slow`, then `default`;
-`review_alt` falls to `default`; `review_verify` falls to `slow`. Without
+`spec-claims` uses `default`, then `slow`; `review_alt` falls to `default`;
+`review_verify` falls to `slow`. Without
 `judge` the arbiter decides duplicates. The report header names every
 fallback.
 
@@ -68,6 +69,13 @@ so one config serves both skills.
 `slow` and `default` are omp's standard roles, so setting them changes other
 omp work too. To change only this skill, pin `spec-probe-a` and `spec-claims`
 with `task.agentModelOverrides`.
+
+Every agent lists more than one role on purpose. omp reads an agent whose only
+selector is `@default` as "use the lead's model". It passes that model on
+without the effort you set on the `default` role, so `default: <model>:low`
+would run `spec-claims` at the lead's effort. In a list, `@default` is a normal
+role alias and keeps its effort
+([#9](https://github.com/janbrennenstuhl/omp-speckit-review/issues/9)).
 
 ### Why the arbiter has its own role here
 

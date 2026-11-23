@@ -698,6 +698,10 @@ class RepositoryConsistencyTest(unittest.TestCase):
             self.assertEqual(fields["name"], path.stem)
             self.assertTrue(fields["description"])
             self.assertTrue(fields["model"].startswith('"@'), f"{path}: quote role aliases in YAML")
+            # omp reads a lone @default (or @task) as "use the lead's model" and
+            # drops the role's effort. In a list it is a normal role alias.
+            selectors = [s.strip() for s in fields["model"].strip('"').split(",")]
+            self.assertGreater(len(selectors), 1, f"{path}: list more than one role (issue #9)")
             agents[path.stem] = body
             for reference in re.findall(r"skill://speckit-review/references/([a-z-]+\.md)", body):
                 self.assertTrue((SKILL_DIR / "references" / reference).is_file(), reference)

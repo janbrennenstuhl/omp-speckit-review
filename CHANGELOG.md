@@ -18,6 +18,7 @@ First version, 0.1.0. Not released yet.
 - Eval harness under `evals/`.
 - User documentation under `docs/`, MIT license, and the standard repository files.
 - Checks carried over from an architecture review: facts stored a second time, statements the feature makes false, consumers followed to their final outcome, the value a check reads against the value used, inputs that almost match, absolutes, examples that restrict nothing, missing journey tests and telemetry tasks, and second mechanisms. Rules and decision records that the branch changes count as proposals. Not measured yet.
+- `spec-claims` selects `"@default, @slow"` instead of a lone `"@default"`, so it gets the effort set on the `default` role. omp gives an agent with only `@default` the lead's model without that effort ([#9](https://github.com/janbrennenstuhl/omp-speckit-review/issues/9)).
 - The repository lives in the `janbrennenstuhl` organization. Links, the clone URL and the extension metadata point to `janbrennenstuhl/omp-speckit-review`. GitHub redirects the old `jbspeakr/omp-speckit-review` URLs.
 
 [Unreleased]: https://github.com/janbrennenstuhl/omp-speckit-review/commits/main
