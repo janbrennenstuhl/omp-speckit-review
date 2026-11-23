@@ -83,7 +83,7 @@ The last line of the output names the run directory. It holds:
 | File | Content |
 |---|---|
 | `report.md` | The review as printed |
-| `findings.json` | The same, machine-readable ([schema](../evals/schema/findings.schema.json)) |
+| `findings.json` | The same, machine-readable ([schema](https://github.com/janbrennenstuhl/omp-review-evals/blob/main/schema/findings.schema.json)) |
 | `claims.json` | Every extracted claim with its line |
 | `probe-a.json`, `probe-b.json` | Each verifier's candidates, before merging |
 | `candidates.json`, `judge.json` | The merged candidates, and every judge call |

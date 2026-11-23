@@ -12,7 +12,7 @@ human reviewer had found. It also reported eight further findings that were
 checked against the code and are correct. That is one run, on the case the
 passes were written after. It proves little.
 
-Details and every run: [evals/README.md](../evals/README.md#results-so-far).
+Details and every run: [omp-review-evals](https://github.com/janbrennenstuhl/omp-review-evals#results-so-far).
 
 ## Confirmed
 
