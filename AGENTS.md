@@ -1,7 +1,7 @@
 # omp-speckit-review: agent context
 
-This repository is an oh-my-pi (omp) plugin: a review skill, a feedback skill and
-four omp agent definitions. It also holds a Spec Kit extension that triggers the
+This repository is an oh-my-pi (omp) plugin: a review skill and four omp
+agent definitions. It also holds a Spec Kit extension that triggers the
 review, and an eval harness. Read `README.md` for what it does and
 `docs/design.md` for why.
 
@@ -12,7 +12,6 @@ review, and an eval harness. Read `README.md` for what it does and
 | `package.json` | omp plugin manifest | Keep the `omp` field. Same version as `extension/extension.yml` |
 | `skills/speckit-review/SKILL.md` | The lead's playbook | Keep it short; detail belongs in `references/` |
 | `skills/speckit-review/references/` | `claims.md`, `passes.md`, `judge.md`, `report.md` | The single source of the instructions |
-| `skills/speckit-review-feedback/SKILL.md` | Per-finding feedback into `feedback.json` | Writes only into the run directory. The `review-feedback@1` format is shared with omp-branch-review and the eval harness |
 | `agents/` | Thin omp agent definitions | Name, role and a few lines; no instructions that belong in a reference |
 | `extension/` | Spec Kit extension: `extension.yml`, `commands/run.md` | The command only calls the skill. The hook stays optional |
 | `config/roles.example.yml` | Example model roles | Placeholders only, never a real model ID |

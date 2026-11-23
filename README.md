@@ -163,7 +163,6 @@ More: [How it works](docs/how-it-works.md) · [Design](docs/design.md).
 /skill:speckit-review specs/123-my-feature probes=1    # one feature, one verifier
 /skill:speckit-review focus="the session cache" passes=ground-truth,blast-radius
 /skill:speckit-review judge=off out=./review-123
-/skill:speckit-review-feedback F2 wrong: <why>, F5 noise    # feedback per finding
 ```
 
 With the Spec Kit extension, `/speckit.spec-review.run` takes the same

@@ -790,7 +790,7 @@ class PackagingTest(unittest.TestCase):
 
     def test_omp_plugin_layout(self):
         # omp discovers skills/<name>/SKILL.md and agents/*.md in a plugin root.
-        self.assertEqual(sorted(p.name for p in (REPO / "skills").iterdir()), ["speckit-review", "speckit-review-feedback"])
+        self.assertEqual([p.name for p in (REPO / "skills").iterdir()], ["speckit-review"])
         # omp also loads these from a plugin root. The Spec Kit command must not
         # become an omp command, and a root plugin.json would hand the skills to
         # another loader.

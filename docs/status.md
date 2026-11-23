@@ -38,8 +38,6 @@ Details and every run: [evals/README.md](../evals/README.md#results-so-far).
   that the command can read `skill://speckit-review`.
 - The model recommendations in [Models](models.md). No pairing has been
   measured.
-- `speckit-review-feedback`. It has not been run. No importer reads
-  `feedback.json` yet.
 
 ## Known gaps
 
