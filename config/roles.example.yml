@@ -30,8 +30,10 @@ modelRoles:
   # independent read, but not a second model family.
   review_alt: <provider>/<model-c>:high
 
-  # Optional. Moves the arbiter off slow, for example to test another judge.
-  # review_verify: <provider>/<model>:high
+  # Arbiter (spec-arbiter). Set it to the same model as slow. Without it the
+  # arbiter falls back to slow; setting it keeps the arbiter fixed when you
+  # change slow for other omp work.
+  review_verify: <provider>/<model-b>:high
 
   # Typed judgments: duplicate detection. A decision model fits here. Leave
   # unset to let the arbiter decide duplicates.
