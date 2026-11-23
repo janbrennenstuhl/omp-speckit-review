@@ -90,7 +90,7 @@ specify extension add --dev <path to the clone>/extension
 
 Now `/speckit.tasks` ends by offering the review. You decide each time.
 
-Full steps, the fallback installer and removal:
+Full steps and removal:
 [Installation](docs/installation.md).
 
 ## What you get
@@ -177,7 +177,7 @@ not: [Status](docs/status.md).
 
 | Page | Read it to |
 |---|---|
-| [Installation](docs/installation.md) | Install the plugin, the fallback script or the Spec Kit extension |
+| [Installation](docs/installation.md) | Install the plugin or the Spec Kit extension |
 | [Spec Kit](docs/spec-kit.md) | See where the review fits next to `speckit-analyze` and `speckit-converge` |
 | [Models](docs/models.md) | Choose a model for each role, and tune the judge |
 | [Usage](docs/usage.md) | Use every argument, read the report, know what it costs |

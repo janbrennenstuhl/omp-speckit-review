@@ -125,8 +125,8 @@ time from `AGENTS.md`, the constitution and the templates. A project does not
 need to change to be reviewed.
 
 **The engine is a plugin, the trigger is an extension.** omp loads `skills/`
-and `agents/` from a linked plugin, so `omp plugin link` replaces the
-hand-made symlinks of `install.sh`. A plugin cannot set model roles, so roles
+and `agents/` from a linked plugin, so `omp plugin link` replaces hand-made
+symlinks. A plugin cannot set model roles, so roles
 stay in the user's config. Spec Kit has its own extension system with hooks
 around each command, and an omp integration that turns extension commands
 into omp slash commands. The extension in `extension/` is opt-in per project

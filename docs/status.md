@@ -17,7 +17,7 @@ Details and every run: [evals/README.md](../evals/README.md#results-so-far).
 ## Confirmed
 
 - The headless flags `-p --mode json --no-session`.
-- The agents installed by `install.sh` are found and dispatched.
+- The agents, linked into `~/.omp/agent/agents/`, are found and dispatched.
 - A run writes a valid `findings.json` whose cited paths, lines and quotes all
   exist.
 
@@ -32,8 +32,8 @@ Details and every run: [evals/README.md](../evals/README.md#results-so-far).
   reaches `default` with its effort. The new selector of `spec-claims` was
   read, not run.
 - The `--max-cost` flag.
-- `omp plugin link` of this repository. The first eval runs used the links of
-  `install.sh`. The omp source shows that a linked package with an `omp`
+- `omp plugin link` of this repository. The first eval runs used symlinks made
+  by a script that has since been removed. The omp source shows that a linked package with an `omp`
   field in `package.json` contributes `skills/` and `agents/`, and keeps the
   agents' `model` selectors. It was read, not run.
 - The Spec Kit extension. The tests check `extension/extension.yml` against
