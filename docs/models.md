@@ -23,8 +23,10 @@ Two standard omp roles carry the review:
 
 In speckit-review, `slow` serves one of four agents: the **arbiter**. It runs
 the intent pass, re-checks every contested finding in the code, sets the
-severity and writes the report, so it decides what you read. Everything else
-runs on `default` or on a model from another family.
+severity and writes the report, so it decides what you read. The config sets
+`review_verify` to the same model as `slow`, so the arbiter stays on it even if
+you change `slow` for other omp work. Everything else runs on `default` or on
+a model from another family.
 
 The two recommended models come from two families. That is on purpose: the
 arbiter judges the first verifier's findings, and a judge from another family
@@ -38,7 +40,7 @@ does not share its blind spots.
 | `default` (standard) | `spec-claims`, `spec-probe-a` | Extracts every checkable statement from the artifacts. Then checks the claims against the repository and cites `path:line` | Careful reading at volume, often 200 to 300 claims. A claim it misses is never checked | GPT‑6.2 Sol `:medium` |
 | `slow` (standard) | `spec-arbiter` | Runs the intent pass, re-checks contested findings in the code, sets severity, writes the report | The best judgment you have. Used only here | Claude Opus 5.5 `:high` |
 | `review_alt` | `spec-probe-b` | Does the same check as `spec-probe-a`, blind to it. Then tries to disprove its findings | A **different model family** than `default`. Its value is that it makes different mistakes | Claude Sonnet 5.5 `:high` |
-| `review_verify` | `spec-arbiter` | Optional. Moves the arbiter off `slow`, for example to test another judge | | unset |
+| `review_verify` | `spec-arbiter` | The model that decides what you read | Set it to your `slow` model, so the arbiter stays fixed when you change `slow` for other omp work | Claude Opus 5.5 `:high` |
 | `judge` | the lead | Answers one typed question: are these two findings the same problem? | Fast, cheap and well calibrated. Optional | TypeSafe Jev 1.14 |
 
 Why these picks:
@@ -51,6 +53,11 @@ Why these picks:
 - **`slow`: Claude Opus 5.5 `:high`.** The arbiter is one agent, so a strong
   model costs little. Published cross-model studies found Claude the better
   checker of OpenAI output than the reverse.
+- **`review_verify`: Claude Opus 5.5 `:high`, the same as `slow`.** Without
+  it the arbiter falls back to `slow` and gets the same model. Set it anyway:
+  `slow` is a global omp role, and setting `review_verify` keeps the arbiter
+  fixed when you change `slow` for other work. The config then also says what
+  every seat runs on.
 - **`review_alt`: Claude Sonnet 5.5 `:high`.** Only the family difference
   from `default` matters. Sonnet reads code well at half the price of Opus,
   so the second verifier does not become a second `slow` seat.
@@ -86,10 +93,11 @@ role alias and keeps its effort
 # ~/.omp/agent/config.yml
 # Check the exact model IDs with `omp models`.
 modelRoles:
-  default:    openrouter/openai/gpt-6.2-sol:medium        # workhorse
-  slow:       openrouter/anthropic/claude-opus-5.5:high   # arbiter only
-  review_alt: openrouter/anthropic/claude-sonnet-5.5:high # second verifier, other family
-  judge:      openrouter/typesafe/jev-1.14
+  default:       openrouter/openai/gpt-6.2-sol:medium        # workhorse
+  slow:          openrouter/anthropic/claude-opus-5.5:high   # the exception
+  review_verify: openrouter/anthropic/claude-opus-5.5:high   # arbiter, same as slow
+  review_alt:    openrouter/anthropic/claude-sonnet-5.5:high # second verifier, other family
+  judge:         openrouter/typesafe/jev-1.14
 
 retry:
   fallbackChains:
@@ -99,8 +107,10 @@ judgment:
   attemptTimeoutMs: 10000
 ```
 
-The same config serves branch-review, which adds `review_fast` for its narrow
-lanes. Placeholders with comments are in
+Every role is set, so each seat runs on the model you see here and nothing
+depends on a fallback. The same config serves branch-review, which adds
+`review_security` and `review_fast`; its [models page](https://github.com/janbrennenstuhl/omp-branch-review/blob/main/docs/models.md)
+has the full config for both skills. Placeholders with comments are in
 [`config/roles.example.yml`](../config/roles.example.yml).
 
 `default` and `slow` are omp's standard roles, so they change other omp work
@@ -126,14 +136,15 @@ families, and compare.
 ## Variations
 
 Every variation keeps the scheme. It changes efforts and the cheap seats
-first, and touches `slow` last.
+first, and touches the arbiter last. Each one sets every role.
 
 | Role | Recommended | High stakes | Fastest | Budget |
 |---|---|---|---|---|
 | `default` | GPT‑6.2 Sol `:medium` | GPT‑6.2 Sol `:high` | GPT‑6.2 Sol `:low` | GPT‑6.2 Sol `:medium` |
 | `slow` | Claude Opus 5.5 `:high` | Claude Opus 5.5 `:xhigh` | Claude Opus 5.5 `:medium` | Claude Opus 5.5 `:high` |
+| `review_verify` | Claude Opus 5.5 `:high` | Claude Opus 5.5 `:xhigh` | Claude Opus 5.5 `:medium` | Claude Opus 5.5 `:high` |
 | `review_alt` | Claude Sonnet 5.5 `:high` | Gemini 4 Carbon `:high` | Claude Sonnet 5.5 `:medium` | Gemini 4 Hydrogen `:medium` |
-| `judge` | TypeSafe Jev 1.14 | TypeSafe Jev 1.14 | off | TypeSafe Jev 1.14 |
+| `judge` | TypeSafe Jev 1.14 | TypeSafe Jev 1.14 | TypeSafe Jev 1.14, or `judge=off` | TypeSafe Jev 1.14 |
 
 ### High stakes
 
@@ -142,10 +153,11 @@ come from three different families, and everyone reasons deeper.
 
 ```yaml
 modelRoles:
-  default:    openrouter/openai/gpt-6.2-sol:high
-  slow:       openrouter/anthropic/claude-opus-5.5:xhigh
-  review_alt: openrouter/google/gemini-4-carbon:high
-  judge:      openrouter/typesafe/jev-1.14
+  default:       openrouter/openai/gpt-6.2-sol:high
+  slow:          openrouter/anthropic/claude-opus-5.5:xhigh
+  review_verify: openrouter/anthropic/claude-opus-5.5:xhigh
+  review_alt:    openrouter/google/gemini-4-carbon:high
+  judge:         openrouter/typesafe/jev-1.14
 ```
 
 Gemini 4 Carbon is at an introductory price that is reported to double in
@@ -158,9 +170,11 @@ Lower effort saves more time than a smaller model.
 
 ```yaml
 modelRoles:
-  default:    openrouter/openai/gpt-6.2-sol:low
-  slow:       openrouter/anthropic/claude-opus-5.5:medium
-  review_alt: openrouter/anthropic/claude-sonnet-5.5:medium
+  default:       openrouter/openai/gpt-6.2-sol:low
+  slow:          openrouter/anthropic/claude-opus-5.5:medium
+  review_verify: openrouter/anthropic/claude-opus-5.5:medium
+  review_alt:    openrouter/anthropic/claude-sonnet-5.5:medium
+  judge:         openrouter/typesafe/jev-1.14
 ```
 
 Run with `judge=off` to skip the judge round trip.
@@ -173,10 +187,11 @@ weak arbiter costs more in wrong findings than it saves.
 
 ```yaml
 modelRoles:
-  default:    openrouter/openai/gpt-6.2-sol:medium
-  slow:       openrouter/anthropic/claude-opus-5.5:high
-  review_alt: openrouter/google/gemini-4-hydrogen:medium
-  judge:      openrouter/typesafe/jev-1.14
+  default:       openrouter/openai/gpt-6.2-sol:medium
+  slow:          openrouter/anthropic/claude-opus-5.5:high
+  review_verify: openrouter/anthropic/claude-opus-5.5:high
+  review_alt:    openrouter/google/gemini-4-hydrogen:medium
+  judge:         openrouter/typesafe/jev-1.14
 ```
 
 Running with `probes=1` roughly halves the verifier cost, but you lose the
@@ -186,12 +201,35 @@ checked.
 
 ### One provider only
 
-Keep the split between workhorse and exception inside one provider. With
-OpenAI only: `default` GPT‑6.2 Sol `:medium`, `slow` GPT‑6.2 Astra `:high`,
-`review_alt` GPT‑6.2 Astra `:medium`. With Anthropic only: `default` Claude
-Sonnet 5.5 `:medium`, `slow` Claude Opus 5.5 `:high`, `review_alt` Claude
-Opus 5.5 `:medium`. You still get a second independent read, but not a
-second family. The report says so.
+Keep the split between workhorse and exception inside one provider. You
+still get a second independent read, but not a second family. The report
+says so.
+
+OpenAI only:
+
+```yaml
+modelRoles:
+  default:       openrouter/openai/gpt-6.2-sol:medium
+  slow:          openrouter/openai/gpt-6.2-astra:high
+  review_verify: openrouter/openai/gpt-6.2-astra:high
+  review_alt:    openrouter/openai/gpt-6.2-astra:medium
+  judge:         openrouter/typesafe/jev-1.14
+```
+
+Anthropic only:
+
+```yaml
+modelRoles:
+  default:       openrouter/anthropic/claude-sonnet-5.5:medium
+  slow:          openrouter/anthropic/claude-opus-5.5:high
+  review_verify: openrouter/anthropic/claude-opus-5.5:high
+  review_alt:    openrouter/anthropic/claude-opus-5.5:medium
+  judge:         openrouter/typesafe/jev-1.14
+```
+
+Both keep Jev as the judge. OpenAI's own decision model, GPT‑6 Luna
+Decisions, is the worst calibrated of the judges (see [Which
+judge?](#which-judge)).
 
 ### Local judge
 
@@ -202,7 +240,11 @@ cut its answers short:
 
 ```yaml
 modelRoles:
-  judge: <local-provider>/winnow:e4b
+  default:       openrouter/openai/gpt-6.2-sol:medium
+  slow:          openrouter/anthropic/claude-opus-5.5:high
+  review_verify: openrouter/anthropic/claude-opus-5.5:high
+  review_alt:    openrouter/anthropic/claude-sonnet-5.5:high
+  judge:         <local-provider>/winnow:e4b
 
 retry:
   fallbackChains:
