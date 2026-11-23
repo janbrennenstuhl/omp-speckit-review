@@ -160,9 +160,11 @@ arguments. All arguments and defaults: [Usage](docs/usage.md).
 
 ## Models
 
-speckit-review names roles, never models. Claim extraction and the first
-verifier run on your standard `default` role, the workhorse. Only the arbiter
-uses `slow`, the exception for the call that decides what you read. A second
+speckit-review names roles, never models. Every agent asks for its own
+review role first, so a review does not depend on your everyday `default`
+role or its effort. Claim extraction and the first verifier run on
+`review_primary`, the workhorse, at a fixed effort. Only the arbiter gets your
+strongest model, the exception for the call that decides what you read. A second
 model family runs the second verifier. Which model fits each role, a
 ready-made config, and cheaper or stronger variations: [Models](docs/models.md).
 
