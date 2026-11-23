@@ -88,8 +88,27 @@ The last line of the output names the run directory. It holds:
 | `probe-a.json`, `probe-b.json` | Each verifier's candidates, before merging |
 | `candidates.json`, `judge.json` | The merged candidates, and every judge call |
 | `run.json` | Feature, commits, arguments, and every degraded part with its reason |
+| `feedback.json` | Your verdict per finding, if you gave one (see below) |
 
 Nothing is written into your repository.
+
+## Feedback on findings
+
+Tell the review which findings were useful, wrong or missing. Refer to them by
+the IDs in the report.
+
+```text
+/skill:speckit-review-feedback F2 wrong: the retry at client.go:40 handles it
+/skill:speckit-review-feedback F1 useful, F4 noise, F5 dup F1, Q1 useful
+/skill:speckit-review-feedback missed: the plan never says who migrates old rows
+```
+
+Without a run directory, it uses the last review of the session. A new label
+for the same ID replaces the old one. The labels are `useful`, `wrong`,
+`noise`, `dup F<n>` and `missed`. It writes `feedback.json` into the run
+directory, in the format `review-feedback@1` that omp-branch-review uses as
+well. The file holds no code and stays on your machine. The eval harness is to
+import it into cases from repositories the maintainer has cleared for mining.
 
 ## When parts are missing
 

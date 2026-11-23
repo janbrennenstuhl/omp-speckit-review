@@ -253,3 +253,6 @@ Writing rules for the report:
   401 after this change", not "this may have implications for other clients".
 - One finding per problem. Do not repeat a finding in the summary beyond naming it.
 - No praise, no general advice, no closing paragraph.
+- After the report, print the run directory and the feedback command, for
+  example `/skill:speckit-review-feedback <run> F2 wrong: <why>`. These two
+  lines are output, not part of `report.md`.

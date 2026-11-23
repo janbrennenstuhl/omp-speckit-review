@@ -62,8 +62,7 @@ if [ -z "$agent_dir" ]; then
   agent_dir="${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}"
 fi
 
-skill_src="$repo_root/skills/speckit-review"
-skill_dst="$agent_dir/skills/speckit-review"
+skill_names="speckit-review speckit-review-feedback"
 agents_src="$repo_root/agents"
 agents_dst="$agent_dir/agents"
 
@@ -161,7 +160,9 @@ remove() {
 }
 
 if [ "$action" = "uninstall" ]; then
-  remove "$skill_dst"
+  for name in $skill_names; do
+    remove "$agent_dir/skills/$name"
+  done
   for src in "$agents_src"/*.md; do
     remove "$agents_dst/$(basename "$src")"
   done
@@ -169,8 +170,10 @@ if [ "$action" = "uninstall" ]; then
 fi
 
 run mkdir -p "$agent_dir/skills" "$agents_dst"
-place "$skill_src" "$skill_dst" skills
-echo "skill  -> $skill_dst"
+for name in $skill_names; do
+  place "$repo_root/skills/$name" "$agent_dir/skills/$name" skills
+  echo "skill  -> $agent_dir/skills/$name"
+done
 for src in "$agents_src"/*.md; do
   place "$src" "$agents_dst/$(basename "$src")" agents
   echo "agent  -> $agents_dst/$(basename "$src")"
@@ -183,4 +186,5 @@ Installed ($mode) into $agent_dir.
 Next:
   1. Merge config/roles.example.yml into $agent_dir/config.yml and set your models.
   2. In a Spec Kit project, run:  /skill:speckit-review
+  3. Give feedback on findings:    /skill:speckit-review-feedback F2 wrong: <why>
 EOF
