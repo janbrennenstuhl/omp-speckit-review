@@ -11,28 +11,28 @@
 # and mean the same seat as in omp-branch-review, so one config serves both.
 # No model ID appears in the skill, so you change models here and nowhere else.
 
+# Set every review role with a fixed effort such as :medium or :high, never
+# auto. Auto lets omp choose the effort per call, so two reviews, or a review
+# and an eval run, would no longer be comparable. The review roles also keep
+# the review independent of omp's default and slow roles: leave those as they
+# suit your other omp work, auto reasoning included.
+
 modelRoles:
   # The workhorse: claim extraction (spec-claims) and the first verifier
-  # (spec-probe-a). Uses omp's standard default role, then slow: no custom
-  # role needed. A strong, cost-efficient code reader at moderate effort.
-  # Setting default here also changes it for other omp work, so leave it out
-  # if it already fits.
-  # default: <provider>/<model-a>:medium
-
-  # The exception: the arbiter and intent pass (spec-arbiter), and nothing
-  # else. Your strongest judgment, ideally from another family than default.
-  # It runs once per review, so an expensive model costs little here.
-  # slow: <provider>/<model-b>:high
+  # (spec-probe-a). A strong, cost-efficient code reader at a fixed, moderate
+  # effort. If unset, both fall back to omp's default role and its effort.
+  review_primary: <provider>/<model-a>:medium
 
   # Second verifier (spec-probe-b). Use a model from a DIFFERENT family than
-  # default. The value of the second verifier is that it makes different
+  # review_primary. The value of the second verifier is that it makes different
   # mistakes. If unset, it falls through to @default: you still get a second
   # independent read, but not a second model family.
   review_alt: <provider>/<model-c>:high
 
-  # Arbiter (spec-arbiter). Set it to the same model as slow. Without it the
-  # arbiter falls back to slow; setting it keeps the arbiter fixed when you
-  # change slow for other omp work.
+  # The exception: the arbiter and intent pass (spec-arbiter), and nothing
+  # else. Your strongest judgment, from another family than review_primary.
+  # It runs once per review, so an expensive model costs little here. If
+  # unset, the arbiter falls back to omp's slow role.
   review_verify: <provider>/<model-b>:high
 
   # Typed judgments: duplicate detection. A decision model fits here. Leave

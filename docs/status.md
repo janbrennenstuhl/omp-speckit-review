@@ -29,14 +29,20 @@ Details and every run: [omp-review-evals](https://github.com/janbrennenstuhl/omp
   `review_alt` is unset or `null`, `spec-probe-b` falls through to
   `@default`. The result shows this, but omp gives no warning. Probe of
   22 November 2026, one run with trivial tasks, not a full review.
-- **`spec-claims` gets the effort of the `default` role** with
-  `model: "@default, @slow"`. In a probe of 23 November 2026 (omp 19.1.0,
-  trivial tasks, not a full review) it resolved through `default` at the
-  role's thinking level. With the old lone `@default` it had run on the
-  lead's model at another level.
+- **An agent with a list of roles gets the role's effort; a lone `@default`
+  does not.** In a probe of 23 November 2026 (omp 19.1.0, trivial tasks, not
+  a full review), `spec-claims` with the earlier selector
+  `"@default, @slow"` resolved through `default` at the role's thinking
+  level. With a lone `@default` it had run on the lead's model at another
+  level.
 
 ## Not confirmed
 
+- That `spec-claims` and `spec-probe-a` (`model: "@review_primary, @default"`)
+  get the model and effort set on `review_primary`. The omp 19.1.0 source
+  shows that only a lone `@default` inherits the lead's model, and a probe
+  confirmed that a list reaches its first set role with its effort. The new
+  selector was read, not run.
 - `omp plugin link` of this repository, for the skill. The first eval runs
   used symlinks made by a script that has since been removed. In a probe of
   22 November 2026, omp found and dispatched the linked agents and kept

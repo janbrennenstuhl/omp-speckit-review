@@ -31,4 +31,4 @@ labels: bug
 - `omp --version`:
 - Spec Kit version:
 - OS:
-- Models behind the roles (`slow`, `default`, `review_alt`, `review_verify`, `judge`):
+- Models behind the roles (`review_primary`, `review_alt`, `review_verify`, `judge`, and `default` and `slow` if a review role is unset):
