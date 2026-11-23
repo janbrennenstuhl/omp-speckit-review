@@ -96,12 +96,16 @@ always optional for correctness, because the arbiter re-checks everything the
 judge does not settle. So giving up on the judge early costs arbiter time,
 not findings.
 
-**Roles, not models.** The skill and agents name omp roles (`slow`,
-`default`, `judge`, `review_alt`, `review_verify`). Models are set in the
-user's config. The workhorse agents use the standard `default` role and only
-the arbiter uses `slow`, so a user who sets nothing still gets a full review,
-and the expensive model runs only where it decides the result. Custom roles exist only for seats that
-differ on purpose, start with `review_`, and mean the same seat as in
+**Roles, not models.** The skill and agents name omp roles
+(`review_primary`, `review_alt`, `review_verify`, `judge`, with `default` and
+`slow` as fallbacks). Models are set in the user's config. Every agent asks
+for a review role first, so a review does not depend on the user's everyday
+`default` role. That role often runs with auto reasoning, which changes the
+effort per call and makes reviews incomparable with each other and with eval
+runs. The workhorse agents use `review_primary` and only the arbiter uses
+`review_verify`, so the expensive model runs only where it decides the
+result. A user who sets nothing still gets a full review on the standard
+roles. Review roles start with `review_` and mean the same seat as in
 omp-branch-review.
 The repository stays free of model IDs and keeps working as models change.
 

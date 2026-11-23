@@ -26,11 +26,11 @@ Details and every run: [omp-review-evals](https://github.com/janbrennenstuhl/omp
 - Which model each role alias resolved to (`model: "@review_alt, @default"`).
   If `review_alt` or `review_verify` is unset, the agent silently uses the
   fallback.
-- That `spec-claims` (`model: "@default, @slow"`) now gets the effort of the
-  `default` role. The omp 19.1.0 source shows that only a lone `@default`
-  inherits the lead's model, and a probe confirmed that `spec-probe-b`'s list
-  reaches `default` with its effort. The new selector of `spec-claims` was
-  read, not run.
+- That `spec-claims` and `spec-probe-a` (`model: "@review_primary, @default"`)
+  get the model and effort set on `review_primary`. The omp 19.1.0 source
+  shows that only a lone `@default` inherits the lead's model, and a probe
+  confirmed that `spec-probe-b`'s list reaches its first role with its
+  effort. The new selector was read, not run.
 - The `--max-cost` flag.
 - `omp plugin link` of this repository. The first eval runs used symlinks made
   by a script that has since been removed. The omp source shows that a linked package with an `omp`
