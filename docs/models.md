@@ -2,34 +2,61 @@
 
 [← Back to README](../README.md)
 
-The skill names **roles**, never models. You pick a model for each role once,
-in your omp config. This page says what each role does, what it needs, and
-which models to start with.
+This page is the single source for model guidance. The README and
+`config/roles.example.yml` only point here.
+[branch-review](https://github.com/janbrennenstuhl/omp-branch-review) follows
+the same scheme, so one config serves both skills.
 
-The first verifier has no custom role. It uses omp's standard `slow` role, so
-a config that sets nothing still gives a full review. Custom roles exist only
-for seats that should differ from `slow` on purpose. They start with
-`review_`, and [branch-review](https://github.com/janbrennenstuhl/omp-branch-review)
-uses the same names for the same seats, so one config serves both skills.
+The skill names **roles**, never models. You pick a model for each role once,
+in your omp config.
+
+## The scheme
+
+Two standard omp roles carry the review:
+
+- **`default` is the workhorse.** Claim extraction and the first verifier run
+  on it. It must read code and long text well, and be cheap enough for the
+  bulk of the work. Recommended: GPT‑6.2 Sol at `:medium`.
+- **`slow` is the exception.** Only the seat where one mistake decides what
+  you read uses it. It may be expensive, because it runs rarely.
+  Recommended: Claude Opus 5.5 at `:high`.
+
+In speckit-review, `slow` serves one of four agents: the **arbiter**. It runs
+the intent pass, re-checks every contested finding in the code, sets the
+severity and writes the report, so it decides what you read. Everything else
+runs on `default` or on a model from another family.
+
+The two recommended models come from two families. That is on purpose: the
+arbiter judges the first verifier's findings, and a judge from another family
+does not share its blind spots.
 
 ## The roles
 
-| Role | Used by | What it does | What matters |
-|---|---|---|---|
-| your session | the lead | Resolves the feature, dispatches the agents, merges results | Follows a long procedure reliably |
-| `default` | `spec-claims`, then `slow` | Extracts every checkable statement from the artifacts. It reads no code | Careful reading of long text. A claim it misses is never checked |
-| `slow` (standard) | `spec-probe-a`, and `spec-arbiter` unless `review_verify` is set | Checks the claims against the repository and cites `path:line`. As arbiter, runs the intent pass, re-checks contested findings in the code, sets severity, writes the report | The strongest code reader you have. This is where findings come from, and the arbiter decides what you read |
-| `review_alt` | `spec-probe-b` | Does the same check, blind to the first verifier. Then tries to disprove the first verifier's findings | A **different model family** than `slow`. Its value is that it makes different mistakes |
-| `review_verify` | `spec-arbiter` | Optional. Moves the arbiter off `slow` | Judgment. Set it when the arbiter should not share a family with the first verifier |
-| `judge` | the lead | Answers one typed question: are these two findings the same problem? | Fast and cheap. A local decision model fits. Optional |
+| Role | Used by | What it does | What matters | Recommended |
+|---|---|---|---|---|
+| your session | the lead | Resolves the feature, dispatches the agents, merges results | Follows a long procedure reliably | the model you work with |
+| `default` (standard) | `spec-claims`, `spec-probe-a` | Extracts every checkable statement from the artifacts. Then checks the claims against the repository and cites `path:line` | Careful reading at volume, often 200 to 300 claims. A claim it misses is never checked | GPT‑6.2 Sol `:medium` |
+| `slow` (standard) | `spec-arbiter` | Runs the intent pass, re-checks contested findings in the code, sets severity, writes the report | The best judgment you have. Used only here | Claude Opus 5.5 `:high` |
+| `review_alt` | `spec-probe-b` | Does the same check as `spec-probe-a`, blind to it. Then tries to disprove its findings | A **different model family** than `default`. Its value is that it makes different mistakes | Claude Sonnet 5.5 `:high` |
+| `review_verify` | `spec-arbiter` | Optional. Moves the arbiter off `slow`, for example to test another judge | | unset |
+| `judge` | the lead | Answers one typed question: are these two findings the same problem? | Fast, cheap and well calibrated. Optional | TypeSafe Jev 1.14 |
 
-Unset roles fall through: `spec-probe-a` uses `slow`, then `default`;
-`spec-claims` uses `default`, then `slow`; `review_alt` falls to `default`;
-`review_verify` falls to `slow`. Without
-`judge` the arbiter decides duplicates. The report header names every
-fallback.
+Why these picks:
 
-## Recommended setup
+- **`default`: GPT‑6.2 Sol `:medium`.** Two of four agents and most of the
+  tokens run on this role. On public review benchmarks GPT‑6.1 Sol is level
+  with Opus 5.5 (89% against 90% of bugs caught on CodePanel) with fewer false
+  alarms, and Sol uses far fewer tokens per agentic task. Raise it to `:high`
+  before you move an agent to `slow`.
+- **`slow`: Claude Opus 5.5 `:high`.** The arbiter is one agent, so a strong
+  model costs little. Published cross-model studies found Claude the better
+  checker of OpenAI output than the reverse.
+- **`review_alt`: Claude Sonnet 5.5 `:high`.** Only the family difference
+  from `default` matters. Sonnet reads code well at half the price of Opus,
+  so the second verifier does not become a second `slow` seat.
+- **`judge`: TypeSafe Jev 1.14.** The best calibrated and the cheapest remote
+  decision model, at about $0.07 per 1,000 decisions. A local judge is a
+  variation (see [Local judge](#local-judge)).
 
 These picks are reasoned from the OpenRouter catalog and public benchmarks as
 of November 2026: Artificial Analysis, Terminal-Bench 4.1, and the code review
@@ -37,38 +64,14 @@ boards CodePanel, CodeReviewBench and cross-review. **None of these pairings
 has been measured on this skill.** The recorded eval runs do not say which
 models they used. Treat this page as advice, and tell us what worked.
 
-| Role | Model | Thinking | Why |
-|---|---|---|---|
-| `slow` | **GPT‑6.2 Sol** | high | The first verifier reads a lot of code and must quote the exact line. On public review benchmarks GPT‑6.1 Sol is level with Opus 5.5 (89% against 90% of bugs caught on CodePanel) with fewer false alarms, and Sol uses far fewer tokens per agentic task |
-| `review_alt` | **Claude Opus 5.5** | high | The strongest code reader from the other family. Two verifiers that share a family tend to miss the same things |
-| `review_verify` | **Claude Opus 5.5** | high | The arbiter needs the best judgment you have and re-reads the code for every contested finding. It is one agent, so a strong model costs little. Published cross-model studies found Claude the better checker of OpenAI output than the reverse |
-| `default` | **Claude Sonnet 5.5** | medium | Claim extraction is careful reading at volume, often 200 to 300 claims. Sonnet is fast and half the price of Opus |
-| `judge` | **winnow:e4b**, local through Ollaya | — | A small decision model built for typed answers with a probability. It runs locally at no API cost, and its calibration is close to the best remote decision model. Without a GPU, use TypeSafe Jev 1.14 (see [No local GPU](#no-local-gpu)) |
-| your session | Claude Sonnet 5.5 or Opus 5.5 | — | The lead follows the playbook and merges. Sonnet is enough; use Opus if runs stop early |
+### Fallbacks
 
-```yaml
-# ~/.omp/agent/config.yml
-# Check the exact provider and model names with `omp models`.
-modelRoles:
-  slow:          openai/gpt-6.2-sol:high
-  review_alt:    anthropic/claude-opus-5-5:high
-  review_verify: anthropic/claude-opus-5-5:high
-  default:       anthropic/claude-sonnet-5-5:medium
-  judge:         <local-provider>/winnow:e4b
-
-retry:
-  fallbackChains:
-    judge: []
-```
-
-The full example with comments is in
-[`config/roles.example.yml`](../config/roles.example.yml). The same roles mean
-the same seats in [branch-review](https://github.com/janbrennenstuhl/omp-branch-review),
-so one config serves both skills.
-
-`slow` and `default` are omp's standard roles, so setting them changes other
-omp work too. To change only this skill, pin `spec-probe-a` and `spec-claims`
-with `task.agentModelOverrides`.
+Unset roles fall through: `spec-claims` and `spec-probe-a` use `default`,
+then `slow`; `spec-probe-b` uses `review_alt`, then `default`; `spec-arbiter`
+uses `review_verify`, then `slow`. Without `judge` the arbiter decides
+duplicates. The report header names every fallback. If `review_alt` is unset,
+both verifiers share a model and the cross-examination loses most of its
+value.
 
 Every agent lists more than one role on purpose. omp reads an agent whose only
 selector is `@default` as "use the lead's model". It passes that model on
@@ -77,39 +80,77 @@ would run `spec-claims` at the lead's effort. In a list, `@default` is a normal
 role alias and keeps its effort
 ([#9](https://github.com/janbrennenstuhl/omp-speckit-review/issues/9)).
 
-### Why the arbiter has its own role here
+## Recommended config
+
+```yaml
+# ~/.omp/agent/config.yml
+# Check the exact model IDs with `omp models`.
+modelRoles:
+  default:    openrouter/openai/gpt-6.2-sol:medium        # workhorse
+  slow:       openrouter/anthropic/claude-opus-5.5:high   # arbiter only
+  review_alt: openrouter/anthropic/claude-sonnet-5.5:high # second verifier, other family
+  judge:      openrouter/typesafe/jev-1.14
+
+retry:
+  fallbackChains:
+    judge: ["openrouter/google/gemini-decision-1"]
+
+judgment:
+  attemptTimeoutMs: 10000
+```
+
+The same config serves branch-review, which adds `review_fast` for its narrow
+lanes. Placeholders with comments are in
+[`config/roles.example.yml`](../config/roles.example.yml).
+
+`default` and `slow` are omp's standard roles, so they change other omp work
+too. This scheme suits that: everyday work runs on the workhorse, and `slow`
+stays for hard calls. To change only this skill, pin single agents with
+`task.agentModelOverrides`.
+
+Three rules matter more than any single pick:
+
+1. **Keep `slow` rare.** Do not move a verifier to `slow` to get more
+   findings. Raise the effort of `default` first.
+2. **Use two families.** `review_alt` and `slow` must differ from `default`.
+3. **Do not save on the arbiter.** It decides what you read.
+
+### Why the arbiter shares a family with the second verifier
 
 The arbiter shares the family of the second verifier, not the first. The two
 verifiers cross-examine each other, so neither is favored by default, and the
 arbiter re-reads the cited line for every finding it keeps. If reports lean
-toward verifier B, set `review_verify` to GPT‑6.2 Astra and compare.
+toward verifier B, set `review_alt` to Gemini 4 Hydrogen `:high` for three
+families, and compare.
 
-## Other setups
+## Variations
 
-| Role | Best results | Fastest | Budget |
-|---|---|---|---|
-| `slow` | Claude Fable 5.2 `:high` | GPT‑6.2 Sol `:medium` | GPT‑6.2 Sol `:medium` |
-| `review_alt` | Gemini 4 Carbon `:high` | Claude Sonnet 5.5 `:medium` | Gemini 4 Hydrogen `:medium` |
-| `review_verify` | GPT‑6.2 Astra `:xhigh` | Claude Opus 5.5 `:medium` | GPT‑6.2 Sol `:high` |
-| `default` | Claude Opus 5.5 `:medium` | Claude Haiku 5.5 `:medium` | Claude Haiku 5.5 `:high` |
+Every variation keeps the scheme. It changes efforts and the cheap seats
+first, and touches `slow` last.
 
-### Best results
+| Role | Recommended | High stakes | Fastest | Budget |
+|---|---|---|---|---|
+| `default` | GPT‑6.2 Sol `:medium` | GPT‑6.2 Sol `:high` | GPT‑6.2 Sol `:low` | GPT‑6.2 Sol `:medium` |
+| `slow` | Claude Opus 5.5 `:high` | Claude Opus 5.5 `:xhigh` | Claude Opus 5.5 `:medium` | Claude Opus 5.5 `:high` |
+| `review_alt` | Claude Sonnet 5.5 `:high` | Gemini 4 Carbon `:high` | Claude Sonnet 5.5 `:medium` | Gemini 4 Hydrogen `:medium` |
+| `judge` | TypeSafe Jev 1.14 | TypeSafe Jev 1.14 | off | TypeSafe Jev 1.14 |
+
+### High stakes
 
 For specs that gate large or high-risk work. The two verifiers and the arbiter
-come from three different families.
+come from three different families, and everyone reasons deeper.
 
 ```yaml
 modelRoles:
-  slow:          anthropic/claude-fable-5-2:high
-  review_alt:    google/gemini-4-carbon:high
-  review_verify: openai/gpt-6.2-astra:xhigh
-  default:       anthropic/claude-opus-5-5:medium
-  judge:         <local-provider>/winnow:e4b
+  default:    openrouter/openai/gpt-6.2-sol:high
+  slow:       openrouter/anthropic/claude-opus-5.5:xhigh
+  review_alt: openrouter/google/gemini-4-carbon:high
+  judge:      openrouter/typesafe/jev-1.14
 ```
 
-Fable 5.2 costs several times as much as Opus 5.5 per task. If that is too
-much, use Opus 5.5 at `xhigh` for `slow`. Gemini 4 Carbon is at an
-introductory price that is reported to double in December 2026.
+Gemini 4 Carbon is at an introductory price that is reported to double in
+December 2026. Claude Fable 5.2 `:high` is a stronger `slow`, at several times
+the cost of Opus 5.5 per task.
 
 ### Fastest
 
@@ -117,55 +158,55 @@ Lower effort saves more time than a smaller model.
 
 ```yaml
 modelRoles:
-  slow:          openai/gpt-6.2-sol:medium
-  review_alt:    anthropic/claude-sonnet-5-5:medium
-  review_verify: anthropic/claude-opus-5-5:medium
-  default:       anthropic/claude-haiku-5-5:medium
+  default:    openrouter/openai/gpt-6.2-sol:low
+  slow:       openrouter/anthropic/claude-opus-5.5:medium
+  review_alt: openrouter/anthropic/claude-sonnet-5.5:medium
 ```
 
 Run with `judge=off` to skip the judge round trip.
 
 ### Budget
 
-Keeps two verifiers from two families. The arbiter shares a family with the
-first verifier here; it still re-reads every cited line.
+Keeps two verifiers from two families and a strong arbiter. The savings come
+from the second verifier, not from `slow`: the arbiter is one agent, and a
+weak arbiter costs more in wrong findings than it saves.
 
 ```yaml
 modelRoles:
-  slow:          openai/gpt-6.2-sol:medium
-  review_alt:    google/gemini-4-hydrogen:medium
-  review_verify: openai/gpt-6.2-sol:high
-  default:       anthropic/claude-haiku-5-5:high
+  default:    openrouter/openai/gpt-6.2-sol:medium
+  slow:       openrouter/anthropic/claude-opus-5.5:high
+  review_alt: openrouter/google/gemini-4-hydrogen:medium
+  judge:      openrouter/typesafe/jev-1.14
 ```
 
-Check `claims.json` once: if obvious statements are missing, move `default`
-back to Sonnet. Running with `probes=1` roughly halves the verifier cost, but
-you lose the second verifier, the cross-examination and the second family.
+Running with `probes=1` roughly halves the verifier cost, but you lose the
+second verifier, the cross-examination and the second family. Do not move
+claim extraction to a small model to save: a claim it misses is never
+checked.
 
 ### One provider only
 
-Use the strongest model for `slow`, and a second model of the same provider
-for `review_alt`, such as Opus 5.5 with Sonnet 5.5, or GPT‑6.2 Sol
-with GPT‑6.2 Astra. You still get a second independent read, but not a second
-family. The report says so.
+Keep the split between workhorse and exception inside one provider. With
+OpenAI only: `default` GPT‑6.2 Sol `:medium`, `slow` GPT‑6.2 Astra `:high`,
+`review_alt` GPT‑6.2 Astra `:medium`. With Anthropic only: `default` Claude
+Sonnet 5.5 `:medium`, `slow` Claude Opus 5.5 `:high`, `review_alt` Claude
+Opus 5.5 `:medium`. You still get a second independent read, but not a
+second family. The report says so.
 
-### No local GPU
+### Local judge
 
-winnow:e4b takes about 4 seconds per answer on a CPU, so use a remote
-decision model instead. TypeSafe Jev 1.14 on OpenRouter is the best calibrated
-and the cheapest of the three, at about $0.07 per 1,000 decisions. A remote
-judge can have a native fallback:
+winnow:e4b runs on your machine at no API cost, and its calibration is close
+to Jev's. It needs a GPU: on a CPU it takes about 4 seconds per answer. With a
+local judge, leave the fallback chain empty, so `attemptTimeoutMs` does not
+cut its answers short:
 
 ```yaml
 modelRoles:
-  judge: typesafe/jev-1.14
+  judge: <local-provider>/winnow:e4b
 
 retry:
   fallbackChains:
-    judge: ["google/gemini-decision-1"]
-
-judgment:
-  attemptTimeoutMs: 10000
+    judge: []
 ```
 
 Or leave `judge` unset, or run with `judge=off`. The arbiter then decides
@@ -203,16 +244,15 @@ Prices are OpenRouter list prices per million input and output tokens on
 
 | Model | Family | Context | Price in / out | Fits |
 |---|---|---|---|---|
-| Claude Fable 5.2 | Anthropic | 1M | $8 / $40 | Best results `slow` |
-| GPT‑6.2 Astra | OpenAI | 1.05M | $8 / $40 | Best results `review_verify` |
-| Claude Opus 5.5 | Anthropic | 1M | $4 / $20 | `review_alt`, `review_verify` |
-| Gemini 4 Carbon | Google | 1M | $2 / $10, introductory | Best results `review_alt` |
-| GPT‑6.2 Sol | OpenAI | 1.05M | $2 / $10, more above 272k input tokens | `slow`, lower-cost `review_verify` |
-| Claude Sonnet 5.5 | Anthropic | 1M | $2 / $10 | `default`, your session, faster `review_alt` |
-| Gemini 4 Hydrogen | Google | 1M | $1.50 / $7.50 | lower-cost `review_alt` |
-| Claude Haiku 5.5 | Anthropic | 1M | $0.10 / $0.50, more above 100k input tokens | lower-cost `default` |
-| winnow:e4b | local decision model, about 4B effective parameters | 8K | your hardware | `judge` |
-| TypeSafe Jev 1.14 | decision model | 262K | $0.042 / — | `judge` without a GPU |
+| Claude Fable 5.2 | Anthropic | 1M | $8 / $40 | stronger High stakes `slow` |
+| GPT‑6.2 Astra | OpenAI | 1.05M | $8 / $40 | OpenAI-only `slow` |
+| Claude Opus 5.5 | Anthropic | 1M | $4 / $20 | `slow` |
+| Gemini 4 Carbon | Google | 1M | $2 / $10, introductory | High stakes `review_alt` |
+| GPT‑6.2 Sol | OpenAI | 1.05M | $2 / $10, more above 272k input tokens | `default` |
+| Claude Sonnet 5.5 | Anthropic | 1M | $2 / $10 | `review_alt`, your session |
+| Gemini 4 Hydrogen | Google | 1M | $1.50 / $7.50 | Budget `review_alt` |
+| winnow:e4b | local decision model, about 4B effective parameters | 8K | your hardware | local `judge` |
+| TypeSafe Jev 1.14 | decision model | 262K | $0.042 / — | `judge` |
 | Gemini Decision 1 | Google decision model | 262K | $0.10 / — | fallback `judge` |
 
 Not recommended:

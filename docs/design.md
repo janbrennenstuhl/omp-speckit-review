@@ -98,8 +98,9 @@ not findings.
 
 **Roles, not models.** The skill and agents name omp roles (`slow`,
 `default`, `judge`, `review_alt`, `review_verify`). Models are set in the
-user's config. The first verifier uses the standard `slow` role, so a user who
-sets nothing still gets a full review. Custom roles exist only for seats that
+user's config. The workhorse agents use the standard `default` role and only
+the arbiter uses `slow`, so a user who sets nothing still gets a full review,
+and the expensive model runs only where it decides the result. Custom roles exist only for seats that
 differ on purpose, start with `review_`, and mean the same seat as in
 omp-branch-review.
 The repository stays free of model IDs and keeps working as models change.

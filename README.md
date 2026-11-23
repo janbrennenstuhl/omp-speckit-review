@@ -72,19 +72,9 @@ omp plugin link ./omp-speckit-review
 The plugin is called `omp-speckit-review`. The skill it provides is
 `speckit-review`, so you invoke it as `/skill:speckit-review`.
 
-**2. Choose your models.** Add the roles to `~/.omp/agent/config.yml`:
-
-```yaml
-modelRoles:
-  slow:          openai/gpt-6.2-sol:high            # first verifier
-  review_alt:    anthropic/claude-opus-5-5:high     # second verifier, other family
-  review_verify: anthropic/claude-opus-5-5:high     # arbiter
-  default:       anthropic/claude-sonnet-5-5:medium # claim extraction
-  judge:         <local-provider>/winnow:e4b        # optional, local
-```
-
-Check the names with `omp models`. Why these, and cheaper setups:
-[Models](docs/models.md).
+**2. Choose your models.** It works with the models you already have
+configured. For better results, [assign models to the review
+roles](docs/models.md).
 
 **3. Review a feature.** On the feature branch of a Spec Kit project:
 
@@ -168,19 +158,13 @@ More: [How it works](docs/how-it-works.md) · [Design](docs/design.md).
 With the Spec Kit extension, `/speckit.spec-review.run` takes the same
 arguments. All arguments and defaults: [Usage](docs/usage.md).
 
-## Recommended models
+## Models
 
-| Role | Job | Start with |
-|---|---|---|
-| `slow` | First verifier, and arbiter if `review_verify` is unset | GPT‑6.2 Sol |
-| `review_alt` | Second verifier, another family | Claude Opus 5.5 |
-| `review_verify` | Arbiter. Optional | Claude Opus 5.5 |
-| `default` | Claim extraction | Claude Sonnet 5.5 |
-| `judge` | Duplicate detection, optional | winnow:e4b, local |
-
-These are starting points reasoned from public benchmarks, not measured
-results. Best results, Fastest, Budget and single-provider setups are in
-[Models](docs/models.md).
+speckit-review names roles, never models. Claim extraction and the first
+verifier run on your standard `default` role, the workhorse. Only the arbiter
+uses `slow`, the exception for the call that decides what you read. A second
+model family runs the second verifier. Which model fits each role, a
+ready-made config, and cheaper or stronger variations: [Models](docs/models.md).
 
 ## Status
 

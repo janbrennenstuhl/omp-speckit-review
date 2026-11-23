@@ -4,36 +4,38 @@
 # profile you use). Replace every <placeholder> with a model ID that
 # `omp models` lists on your machine.
 #
-# Recommended models for each role, with Best results, Fastest and Budget
-# setups: docs/models.md.
+# Which model fits each role, a ready-made config and variations:
+# docs/models.md. This file holds placeholders only.
 #
 # The skill and its agents name roles only. Custom roles start with review_
 # and mean the same seat as in omp-branch-review, so one config serves both.
-#
-# The skill and its agents name roles only. No model ID appears in the skill,
-# so you change models here and nowhere else.
+# No model ID appears in the skill, so you change models here and nowhere else.
 
 modelRoles:
-  # First verifier (spec-probe-a) and, unless review_verify is set, the
-  # arbiter. These use omp's standard slow role, then default: no custom
-  # role needed. Use your strongest model for reading code. Setting slow here
-  # also changes it for other omp work, so leave it out if it already fits.
-  # slow: <provider>/<model-a>:high
+  # The workhorse: claim extraction (spec-claims) and the first verifier
+  # (spec-probe-a). Uses omp's standard default role, then slow: no custom
+  # role needed. A strong, cost-efficient code reader at moderate effort.
+  # Setting default here also changes it for other omp work, so leave it out
+  # if it already fits.
+  # default: <provider>/<model-a>:medium
+
+  # The exception: the arbiter and intent pass (spec-arbiter), and nothing
+  # else. Your strongest judgment, ideally from another family than default.
+  # It runs once per review, so an expensive model costs little here.
+  # slow: <provider>/<model-b>:high
 
   # Second verifier (spec-probe-b). Use a model from a DIFFERENT family than
-  # slow. The value of the second verifier is that it makes different
+  # default. The value of the second verifier is that it makes different
   # mistakes. If unset, it falls through to @default: you still get a second
   # independent read, but not a second model family.
-  review_alt: <provider>/<model-b>:high
+  review_alt: <provider>/<model-c>:high
 
-  # Arbiter and intent pass (spec-arbiter). Optional. If unset, the arbiter
-  # uses @slow. Setting it lets the arbiter use a stronger or different model
-  # than the first verifier.
+  # Optional. Moves the arbiter off slow, for example to test another judge.
   # review_verify: <provider>/<model>:high
 
-  # Typed judgments: routing, merging, evidence gate. A local decision model
-  # fits here. Leave unset to skip the judge steps.
-  judge: <local-provider>/<decision-model>
+  # Typed judgments: duplicate detection. A decision model fits here. Leave
+  # unset to let the arbiter decide duplicates.
+  judge: <provider>/<decision-model>
 
 retry:
   fallbackChains:
