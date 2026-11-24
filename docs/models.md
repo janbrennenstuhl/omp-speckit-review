@@ -157,12 +157,12 @@ Every variation keeps the scheme. It changes efforts and the cheap seats
 first, and touches the arbiter last. Each one sets every review role with a
 fixed effort.
 
-| Role | Recommended | High stakes | Fastest | Budget |
+| Role | Recommended | High stakes | Fastest | Open weights |
 |---|---|---|---|---|
-| `review_primary` | GPT‑6.2 Sol `:medium` | GPT‑6.2 Sol `:high` | GPT‑6.2 Sol `:low` | GPT‑6.2 Sol `:medium` |
-| `review_verify` | Claude Opus 5.5 `:high` | Claude Opus 5.5 `:xhigh` | Claude Opus 5.5 `:medium` | Claude Opus 5.5 `:high` |
-| `review_alt` | Claude Sonnet 5.5 `:high` | Gemini 4 Carbon `:high` | Claude Sonnet 5.5 `:medium` | Gemini 4 Hydrogen `:medium` |
-| `judge` | TypeSafe Jev 1.14 | TypeSafe Jev 1.14 | TypeSafe Jev 1.14, or `judge=off` | TypeSafe Jev 1.14 |
+| `review_primary` | GPT‑6.2 Sol `:medium` | GPT‑6.2 Sol `:high` | GPT‑6.2 Sol `:low` | DeepSeek V4.1 Flash 1017 `:high` |
+| `review_verify` | Claude Opus 5.5 `:high` | Claude Opus 5.5 `:xhigh` | Claude Opus 5.5 `:medium` | Kimi K3.1 Pro `:high` |
+| `review_alt` | Claude Sonnet 5.5 `:high` | Gemini 4 Carbon `:high` | Claude Sonnet 5.5 `:medium` | GLM-5.3 `:high` |
+| `judge` | TypeSafe Jev 1.14 | TypeSafe Jev 1.14 | TypeSafe Jev 1.14, or `judge=off` | none, run with `judge=off` |
 
 ### High stakes
 
@@ -195,24 +195,43 @@ modelRoles:
 
 Run with `judge=off` to skip the judge round trip.
 
-### Budget
+### Open weights
 
-Keeps two verifiers from two families and a strong arbiter. The savings come
-from the second verifier, not from the arbiter: it is one agent, and a
-weak arbiter costs more in wrong findings than it saves.
+Every seat on a model whose weights you can download, served through
+OpenRouter. The two verifiers and the arbiter come from three families:
+DeepSeek, Z.ai and Moonshot.
 
 ```yaml
 modelRoles:
-  review_primary: openrouter/openai/gpt-6.2-sol:medium
-  review_verify:  openrouter/anthropic/claude-opus-5.5:high
-  review_alt:     openrouter/google/gemini-4-hydrogen:medium
-  judge:          openrouter/typesafe/jev-1.14
+  review_primary: openrouter/deepseek/deepseek-v4.1-flash-1017:high  # workhorse
+  review_verify:  openrouter/moonshotai/kimi-k3.1-pro:high           # arbiter
+  review_alt:     openrouter/z-ai/glm-5.3:high                       # second verifier
+  # judge: no open-weight decision model is on OpenRouter. Run with judge=off.
 ```
 
-Running with `probes=1` roughly halves the verifier cost, but you lose the
-second verifier, the cross-examination and the second family. Do not move
-claim extraction to a small model to save: a claim it misses is never
-checked.
+- **`review_primary`: DeepSeek V4.1 Flash 1017 `:high`.** The best value
+  among open models for review: on CodeReviewBench it found 40.5% of the bugs
+  at $0.13 per PR, level with GLM-5.3 at about a ninth of the cost. It has a
+  1M context, is MIT licensed, and is cheap enough for 200 to 300 claims at
+  `:high`.
+- **`review_verify`: Kimi K3.1 Pro `:high`.** The strongest open model: 47 on
+  the Artificial Analysis Intelligence Index, against 32 for the next
+  entries, and the most bugs found of all 13 models on CodeReviewBench. It is
+  the expensive seat ($2 / $10 at Moonshot), and it runs once per review.
+- **`review_alt`: GLM-5.3 `:high`.** Another family than both, and the
+  closest open model to GPT and Claude on CodeReviewBench and CodePanel.
+
+No open-weight decision model is on OpenRouter: TypeSafe Jev, Gemini
+Decision 1 and GPT‑6 Luna Decisions are closed. Run with `judge=off`, so
+the arbiter decides duplicates, or keep a judge on your machine with
+winnow:e4b (see [Local judge](#local-judge)). Cheap OpenRouter endpoints
+often serve fp4 weights, and the benchmarks ran on the labs' APIs or fp8
+hosts. If findings look weak, restrict providers in your OpenRouter settings
+before you change a model. The open models still trail the closed ones on
+long agentic work, so compare a few reports with the recommended config
+first. The [branch-review models
+page](https://github.com/janbrennenstuhl/omp-branch-review/blob/main/docs/models.md#open-weights)
+has the sources and the picks for `review_security` and `review_fast`.
 
 ### One provider only
 
@@ -304,7 +323,10 @@ Prices are OpenRouter list prices per million input and output tokens on
 | Gemini 4 Carbon | Google | 1M | $2 / $10, introductory | High stakes `review_alt` |
 | GPT‑6.2 Sol | OpenAI | 1.05M | $2 / $10, more above 272k input tokens | `review_primary` |
 | Claude Sonnet 5.5 | Anthropic | 1M | $2 / $10 | `review_alt`, your session |
-| Gemini 4 Hydrogen | Google | 1M | $1.50 / $7.50 | Budget `review_alt` |
+| Gemini 4 Hydrogen | Google | 1M | $1.50 / $7.50 | three-family `review_alt` |
+| Kimi K3.1 Pro | Moonshot, open weights | 1M | $2 / $10 at Moonshot, from $0.24 / $8.40 | Open weights `review_verify` |
+| GLM-5.3 | Z.ai, open weights | 1M | $1.40 / $4.40 at Z.ai, from $0.07 / $1.40 | Open weights `review_alt` |
+| DeepSeek V4.1 Flash 1017 | DeepSeek, open weights | 1M | $0.30 / $1.20 at DeepSeek, from $0.03 / $0.20 | Open weights `review_primary` |
 | winnow:e4b | local decision model, about 4B effective parameters | 8K | your hardware | local `judge` |
 | TypeSafe Jev 1.14 | decision model | 262K | $0.042 / — | `judge` |
 | Gemini Decision 1 | Google decision model | 262K | $0.10 / — | fallback `judge` |
