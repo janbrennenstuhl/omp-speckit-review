@@ -60,7 +60,7 @@ and never auto.
 |---|---|---|---|---|
 | your session | the lead | Resolves the feature, dispatches the agents, merges results | Follows a long procedure reliably | the model you work with |
 | `review_primary` | `spec-claims`, `spec-probe-a` | Extracts every checkable statement from the artifacts. Then checks the claims against the repository and cites `path:line` | Careful reading at volume, often 200 to 300 claims. A claim it misses is never checked. Needs a fixed effort | GPT‑6.2 Sol `:medium` |
-| `review_alt` | `spec-probe-b` | Does the same check as `spec-probe-a`, blind to it. Then tries to disprove its findings | A **different model family** than `review_primary`. Its value is that it makes different mistakes | Claude Sonnet 5.5 `:high` |
+| `review_alt` | `spec-probe-b` | Does the same check as `spec-probe-a`, blind to it. Then tries to disprove its findings | A **different model family** than `review_primary`. Its value is that it makes different mistakes | Claude Sonnet 5.5 `:medium` |
 | `review_verify` | `spec-arbiter` | Runs the intent pass, re-checks contested findings in the code, sets severity, writes the report | The best judgment you have. Used only here | Claude Opus 5.5 `:high` |
 | `judge` | the lead | Answers one typed question: are these two findings the same problem? | Fast, cheap and well calibrated. Optional | TypeSafe Jev 1.14 |
 | `default`, `slow` (standard) | fallbacks only | Serve a review role you did not set | See [Fallbacks](#fallbacks) | leave them as they are |
@@ -75,9 +75,13 @@ Why these picks:
 - **`review_verify`: Claude Opus 5.5 `:high`.** The arbiter is one agent, so
   a strong model costs little. Published cross-model studies found Claude
   the better checker of OpenAI output than the reverse.
-- **`review_alt`: Claude Sonnet 5.5 `:high`.** Only the family difference
+- **`review_alt`: Claude Sonnet 5.5 `:medium`.** Only the family difference
   from `review_primary` matters. Sonnet reads code well at half the price of Opus,
-  so the second verifier does not become a second expensive seat.
+  so the second verifier does not become a second expensive seat. `:medium`,
+  not `:high`: in one capped eval run (25 November 2026), `spec-probe-b` on
+  Sonnet `:high` cost 3.58 USD and took 26.5 minutes, against 0.92 USD and
+  5.3 minutes for `spec-probe-a` on Sol `:medium` doing the same pass. One
+  run, not yet measured at `:medium`.
 - **`judge`: TypeSafe Jev 1.14.** The best calibrated and the cheapest remote
   decision model, at about $0.07 per 1,000 decisions. A local judge is a
   variation (see [Local judge](#local-judge)).
@@ -113,7 +117,7 @@ normal role alias and keeps its effort
 modelRoles:
   review_primary: openrouter/openai/gpt-6.2-sol:medium        # workhorse, fixed effort
   review_verify:  openrouter/anthropic/claude-opus-5.5:high   # arbiter, the exception
-  review_alt:     openrouter/anthropic/claude-sonnet-5.5:high # second verifier, other family
+  review_alt:     openrouter/anthropic/claude-sonnet-5.5:medium # second verifier, other family
   judge:          openrouter/typesafe/jev-1.14
 
 retry:
@@ -161,7 +165,7 @@ fixed effort.
 |---|---|---|---|---|
 | `review_primary` | GPT‑6.2 Sol `:medium` | GPT‑6.2 Sol `:high` | GPT‑6.2 Sol `:low` | DeepSeek V4.1 Flash 1017 `:high` |
 | `review_verify` | Claude Opus 5.5 `:high` | Claude Opus 5.5 `:xhigh` | Claude Opus 5.5 `:medium` | Kimi K3.1 Pro `:high` |
-| `review_alt` | Claude Sonnet 5.5 `:high` | Gemini 4 Carbon `:high` | Claude Sonnet 5.5 `:medium` | GLM-5.3 `:high` |
+| `review_alt` | Claude Sonnet 5.5 `:medium` | Gemini 4 Carbon `:high` | Claude Sonnet 5.5 `:medium` | GLM-5.3 `:high` |
 | `judge` | TypeSafe Jev 1.14 | TypeSafe Jev 1.14 | TypeSafe Jev 1.14, or `judge=off` | winnow:e4b, local |
 
 ### High stakes
@@ -280,7 +284,7 @@ cut its answers short:
 modelRoles:
   review_primary: openrouter/openai/gpt-6.2-sol:medium
   review_verify:  openrouter/anthropic/claude-opus-5.5:high
-  review_alt:     openrouter/anthropic/claude-sonnet-5.5:high
+  review_alt:     openrouter/anthropic/claude-sonnet-5.5:medium
   judge:          <local-provider>/winnow:e4b
 
 retry:
