@@ -162,7 +162,7 @@ fixed effort.
 | `review_primary` | GPT‑6.2 Sol `:medium` | GPT‑6.2 Sol `:high` | GPT‑6.2 Sol `:low` | DeepSeek V4.1 Flash 1017 `:high` |
 | `review_verify` | Claude Opus 5.5 `:high` | Claude Opus 5.5 `:xhigh` | Claude Opus 5.5 `:medium` | Kimi K3.1 Pro `:high` |
 | `review_alt` | Claude Sonnet 5.5 `:high` | Gemini 4 Carbon `:high` | Claude Sonnet 5.5 `:medium` | GLM-5.3 `:high` |
-| `judge` | TypeSafe Jev 1.14 | TypeSafe Jev 1.14 | TypeSafe Jev 1.14, or `judge=off` | none, run with `judge=off` |
+| `judge` | TypeSafe Jev 1.14 | TypeSafe Jev 1.14 | TypeSafe Jev 1.14, or `judge=off` | winnow:e4b, local |
 
 ### High stakes
 
@@ -197,8 +197,8 @@ Run with `judge=off` to skip the judge round trip.
 
 ### Open weights
 
-Every seat on a model whose weights you can download, served through
-OpenRouter. The two verifiers and the arbiter come from three families:
+Every seat on a model whose weights you can download: the verifiers and the
+arbiter through OpenRouter, the judge on your machine. The two verifiers and the arbiter come from three families:
 DeepSeek, Z.ai and Moonshot.
 
 ```yaml
@@ -206,7 +206,11 @@ modelRoles:
   review_primary: openrouter/deepseek/deepseek-v4.1-flash-1017:high  # workhorse
   review_verify:  openrouter/moonshotai/kimi-k3.1-pro:high           # arbiter
   review_alt:     openrouter/z-ai/glm-5.3:high                       # second verifier
-  # judge: no open-weight decision model is on OpenRouter. Run with judge=off.
+  judge:          <local-provider>/winnow:e4b                        # local, Apache 2.0
+
+retry:
+  fallbackChains:
+    judge: []
 ```
 
 - **`review_primary`: DeepSeek V4.1 Flash 1017 `:high`.** The best value
@@ -220,12 +224,14 @@ modelRoles:
   the expensive seat ($2 / $10 at Moonshot), and it runs once per review.
 - **`review_alt`: GLM-5.3 `:high`.** Another family than both, and the
   closest open model to GPT and Claude on CodeReviewBench and CodePanel.
+- **`judge`: winnow:e4b, local.** Every decision model on OpenRouter is
+  closed: TypeSafe Jev, Gemini Decision 1 and GPT‑6 Luna Decisions.
+  winnow:e4b is a Gemma 4 fine-tune under Apache 2.0, its calibration is
+  close to Jev's, and one duplicate pair fits its 8K context. Keep the
+  fallback chain empty, as in [Local judge](#local-judge). Without a GPU,
+  run with `judge=off`, and the arbiter decides duplicates.
 
-No open-weight decision model is on OpenRouter: TypeSafe Jev, Gemini
-Decision 1 and GPT‑6 Luna Decisions are closed. Run with `judge=off`, so
-the arbiter decides duplicates, or keep a judge on your machine with
-winnow:e4b (see [Local judge](#local-judge)). Cheap OpenRouter endpoints
-often serve fp4 weights, and the benchmarks ran on the labs' APIs or fp8
+Cheap OpenRouter endpoints often serve fp4 weights, and the benchmarks ran on the labs' APIs or fp8
 hosts. If findings look weak, restrict providers in your OpenRouter settings
 before you change a model. The open models still trail the closed ones on
 long agentic work, so compare a few reports with the recommended config
