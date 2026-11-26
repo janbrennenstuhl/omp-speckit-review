@@ -104,9 +104,9 @@ degraded mode that removed a verifier. Give `discuss` and say why.
 
 ## findings.json
 
-Write `<run>/findings.json`. The eval harness reads this file, so follow the
-format exactly. `schema/findings.schema.json` in the omp-review-evals repository
-is the formal definition.
+Write `<run>/findings.json`. Scripts read this file, so follow the format
+exactly. `schema/findings.schema.json` in the omp-speckit-review repository is
+the formal definition.
 
 ```json
 {

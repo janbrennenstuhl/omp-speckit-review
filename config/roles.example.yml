@@ -12,10 +12,10 @@
 # No model ID appears in the skill, so you change models here and nowhere else.
 
 # Set every review role with a fixed effort such as :medium or :high, never
-# auto. Auto lets omp choose the effort per call, so two reviews, or a review
-# and an eval run, would no longer be comparable. The review roles also keep
-# the review independent of omp's default and slow roles: leave those as they
-# suit your other omp work, auto reasoning included.
+# auto. Auto lets omp choose the effort per call, so two reviews would no
+# longer be comparable. The review roles also keep the review independent of
+# omp's default and slow roles: leave those as they suit your other omp work,
+# auto reasoning included.
 
 modelRoles:
   # The workhorse: claim extraction (spec-claims) and the first verifier

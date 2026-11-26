@@ -1,0 +1,332 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "speckit-review/findings@1",
+  "title": "speckit-review findings",
+  "description": "The machine-readable result of one review. Written by the spec-arbiter agent.",
+  "type": "object",
+  "required": [
+    "schema",
+    "feature_dir",
+    "head",
+    "verdict",
+    "summary",
+    "findings",
+    "questions",
+    "held"
+  ],
+  "properties": {
+    "schema": {
+      "const": "speckit-review/findings@1"
+    },
+    "feature_dir": {
+      "type": "string"
+    },
+    "head": {
+      "type": "string"
+    },
+    "base": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "passes": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "intent",
+          "ground-truth",
+          "blast-radius",
+          "semantics",
+          "feasibility",
+          "governance"
+        ]
+      }
+    },
+    "degraded": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "verdict": {
+      "enum": [
+        "revise",
+        "discuss",
+        "ready"
+      ]
+    },
+    "summary": {
+      "type": "string"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "pass",
+          "severity",
+          "bucket",
+          "title",
+          "artifact",
+          "evidence",
+          "statement"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^F[0-9]+$"
+          },
+          "pass": {
+            "enum": [
+              "intent",
+              "ground-truth",
+              "blast-radius",
+              "semantics",
+              "feasibility",
+              "governance"
+            ]
+          },
+          "severity": {
+            "enum": [
+              "blocker",
+              "major",
+              "minor"
+            ]
+          },
+          "bucket": {
+            "enum": [
+              "auto",
+              "proposed",
+              "question"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "artifact": {
+            "$ref": "#/$defs/artifactAnchor"
+          },
+          "claim_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/evidence"
+            }
+          },
+          "statement": {
+            "type": "string"
+          },
+          "change": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "alternative": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provenance": {
+            "type": "object",
+            "properties": {
+              "found_by": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "a",
+                    "b",
+                    "arbiter"
+                  ]
+                }
+              },
+              "rebuttal": {
+                "enum": [
+                  "agreed",
+                  "upheld",
+                  "narrowed",
+                  "refuted",
+                  "none"
+                ]
+              },
+              "judge": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "support": {
+                    "enum": [
+                      "supports",
+                      "partial",
+                      "unrelated"
+                    ]
+                  },
+                  "confidence": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                }
+              },
+              "candidate_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Every candidate this finding was made from"
+              }
+            }
+          }
+        }
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "artifact": {
+            "$ref": "#/$defs/artifactAnchor"
+          },
+          "question": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "candidate_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "held": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "claim_id",
+          "evidence"
+        ],
+        "properties": {
+          "claim_id": {
+            "type": "string"
+          },
+          "evidence": {
+            "$ref": "#/$defs/evidence"
+          }
+        }
+      }
+    },
+    "not_checked": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "claim_id",
+          "reason"
+        ],
+        "properties": {
+          "claim_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "dropped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "candidate_id",
+          "reason"
+        ],
+        "properties": {
+          "candidate_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "stats": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "artifactAnchor": {
+      "type": "object",
+      "required": [
+        "path",
+        "line"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative to the repository root"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "quote": {
+          "type": "string",
+          "maxLength": 240
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "path"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Relative to the repository root"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

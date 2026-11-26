@@ -23,6 +23,7 @@
     "skills/",
     "agents/",
     "config/",
+    "schema/",
     "README.md",
     "LICENSE.md"
   ],

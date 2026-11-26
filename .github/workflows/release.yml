@@ -1,0 +1,68 @@
+# Publishes a release. Start it by hand from the Actions tab, on main.
+#
+# It runs the tests, reads the version from package.json, checks that
+# extension.yml has the same version and that CHANGELOG.md has an entry for it,
+# then creates the tag v<version> and a GitHub release with that entry as the
+# notes.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Stop if this is not main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run the release from main, not from ${GITHUB_REF}."
+          exit 1
+
+      - name: Run the tests
+        run: python3 -m unittest discover -s tests
+
+      - name: Read and check the version
+        id: version
+        run: |
+          version="$(jq -r .version package.json)"
+          extension="$(sed -n 's/^  version: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p' extension/extension.yml | head -n 1)"
+          if [ "$version" != "$extension" ]; then
+            echo "::error::package.json has $version, extension/extension.yml has $extension."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "::error::Tag v$version exists already. Set a new version first."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Take the release notes from the changelog
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { found = 1; next }
+            found && /^## \[/ { exit }
+            found && /^\[[^]]+\]: / { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no entry for $VERSION."
+            exit 1
+          fi
+
+      - name: Create the tag and the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" \
+            --target "$GITHUB_SHA" \
+            --title "v$VERSION" \
+            --notes-file notes.md

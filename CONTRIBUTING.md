@@ -1,6 +1,6 @@
 # Contributing to speckit-review
 
-Thank you for helping. Bug reports, false-positive reports, eval cases, documentation fixes, and prompt improvements are all welcome.
+Thank you for helping. Bug reports, false-positive reports, documentation fixes, and prompt improvements are all welcome.
 
 By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Security problems go through [SECURITY.md](SECURITY.md), not through public issues.
 
@@ -8,7 +8,7 @@ By taking part you agree to the [Code of Conduct](CODE_OF_CONDUCT.md). Security 
 
 [AGENTS.md](AGENTS.md) has the layout and the rules, for people and coding agents alike. The most important rules:
 
-- Never tune the skill to an eval case.
+- Never tune the skill to one feature or one repository.
 - Roles, not models: no model ID in the skill, the agents or committed config.
 - The two verifier agents stay identical apart from name, description and model.
 - State what was not verified. When you confirm or disprove an item, update [docs/status.md](docs/status.md).
@@ -40,25 +40,23 @@ A false positive (a finding that is wrong) and a false negative (a real problem 
 
 ## Change the skill, a reference, or an agent
 
-The evidence for a change is an eval run. [omp-review-evals](https://github.com/janbrennenstuhl/omp-review-evals) holds the harness that runs the skill blind on pinned commits where a human reviewed a spec, and compares the findings. It needs Python 3.9+ and nothing else.
+The evidence for a change is a review run before and after it.
 
-```sh
-# in a checkout of omp-review-evals
-python3 eval.py run aib-510-service-icons --runs 3
-python3 eval.py summary
-```
+1. Choose a feature with `spec.md`, `plan.md` and `tasks.md` in a repository that you may quote. A feature where a person already found problems in the spec is best, because you know what the review should find.
+2. Run the review before and after your change, on the same commit, with the same models and arguments.
+3. Put both results in the pull request: what was reported before, what is reported now, and the time and cost if you have them.
 
-Put the result before and after your change in the pull request. See its [README](https://github.com/janbrennenstuhl/omp-review-evals#readme) for cases, measures and calibration.
+One run proves little, because two runs of the same review differ. Say how many runs you made.
 
 ## Checks
 
 Run before every commit:
 
 ```sh
-# in a checkout of omp-review-evals beside this one; its tests read this skill's text
 python3 -m unittest discover -s tests
-python3 eval.py validate
 ```
+
+The tests need Python 3.9 or later and nothing else. They check that the skill, the agents, `schema/findings.schema.json` and the two manifests agree. GitHub runs them on every pull request.
 
 ## Change the documentation
 
@@ -71,6 +69,16 @@ Write short, plain sentences. Update the README and the guide under `docs/` toge
 - Keep one topic per pull request.
 - Add a line to the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md) for every change a user can notice.
 - Do not change version numbers. The maintainer sets them at release, in `package.json`, `extension/extension.yml`, and the README badge.
+
+## Releases
+
+The maintainer releases. The steps:
+
+1. Set the version in `package.json`, `extension/extension.yml`, and the README badge.
+2. Move the `Unreleased` lines in [CHANGELOG.md](CHANGELOG.md) to a new entry for that version.
+3. On GitHub, open **Actions**, select **Release**, and run it on `main`.
+
+The workflow runs the tests and checks the version and the changelog entry. Then it creates the tag and publishes the release with the changelog entry as notes.
 
 ## License
 
