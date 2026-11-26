@@ -15,7 +15,7 @@ Three rules follow:
    thresholds of a question, do not decide. Send the item to the arbiter.
 
 The thresholds below are starting values. They are not calibrated. Change them
-only from measured results (see `evals/README.md`, "Calibrating the judge").
+only from measured results.
 
 ## Load control
 
@@ -87,7 +87,7 @@ section or a whole finding.
 
 ### Record
 
-Write `<run>/judge.json`. The eval harness reads it to report judge load:
+Write `<run>/judge.json`. It records the judge load:
 
 ```json
 {

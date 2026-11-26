@@ -83,7 +83,7 @@ The last line of the output names the run directory. It holds:
 | File | Content |
 |---|---|
 | `report.md` | The review as printed |
-| `findings.json` | The same, machine-readable ([schema](https://github.com/janbrennenstuhl/omp-review-evals/blob/main/schema/findings.schema.json)) |
+| `findings.json` | The same, machine-readable ([schema](../schema/findings.schema.json)) |
 | `claims.json` | Every extracted claim with its line |
 | `probe-a.json`, `probe-b.json` | Each verifier's candidates, before merging |
 | `candidates.json`, `judge.json` | The merged candidates, and every judge call |
@@ -106,7 +106,18 @@ part, because it changes how far you can rely on the result.
 
 ## Cost and time
 
-The second recorded eval run took about 35 minutes with two verifiers. Cost
-has not been measured. Two verifiers read a large part of the repository.
-Start with `probes=1` on a small feature, and set a cost limit in omp if you
-have one.
+Two verifiers read a large part of the repository, so a review is slow and
+not cheap. Two full runs on one real feature, with omp 19.1.0 and two
+verifiers:
+
+| Date | Models | Time | Cost |
+|---|---|---|---|
+| 26 November 2026 | Every role on GPT 6.2 Sol `:medium` | 23.5 minutes | 4.42 USD |
+| 25 November 2026 | The second verifier on Claude Sonnet 5.5 `:high`, the rest as above | Stopped after 31.8 minutes | Stopped by a 5 USD limit before the report |
+
+In the second run the Sonnet verifier alone cost 3.58 USD and took 26.5
+minutes. The same pass on Sol cost 0.92 USD and took 5.3 minutes. The
+recommended config in [Models](models.md) has not been timed as a whole.
+
+Start with `probes=1` on a small feature. Set a limit with omp's `--max-cost`
+flag. A run that reaches it stops with exit status 3 and writes no report.

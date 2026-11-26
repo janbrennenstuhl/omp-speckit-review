@@ -116,7 +116,7 @@ proposed · found by a, b · agreed
 - **Shows what held.** The report lists the statements that were checked and
   are correct, so you see what was covered.
 - **Read-only.** Writes only to its own run directory. Never edits, commits
-  or comments.
+  or comments. The instructions set this rule, not a sandbox.
 - **Fits your Spec Kit flow.** An optional hook offers the review right after
   `/speckit.tasks`.
 - **Degrades, never fails.** Missing a second model, a judge or a plan? It
@@ -170,10 +170,10 @@ ready-made config, and cheaper or stronger variations: [Models](docs/models.md).
 
 ## Status
 
-**v0, experimental.** It runs end to end on omp. On the one eval case so far,
-a run found five of the eight problems a human reviewer had found, plus eight
-more correct findings. One case proves little. What is confirmed and what is
-not: [Status](docs/status.md).
+**Version 0.1.0, experimental.** It runs end to end on omp. It has had a few
+full runs on one real feature and has not been measured beyond that. Expect
+it to miss problems and to change. What is confirmed and what is not:
+[Status](docs/status.md).
 
 ## Documentation
 
@@ -194,7 +194,10 @@ not: [Status](docs/status.md).
 
 No. It writes only to a run directory under your temp directory, or to
 `out=<dir>` if you give one. It never edits a tracked file, commits, pushes or
-comments on a pull request.
+comments on a pull request. The agents have a shell and a write tool, because
+they read the Git history and write their results to the run directory. The
+instructions limit what they do with them, not a sandbox. More:
+[How it works](docs/how-it-works.md#three-rules).
 
 </details>
 
@@ -209,8 +212,10 @@ checks them against the code and does not repeat that work. Run both.
 <details>
 <summary><b>How long does it take, and what does it cost?</b></summary>
 
-A run with two verifiers took about 35 minutes on the eval case. Cost has not
-been measured. Start with `probes=1` on a small feature.
+One review of a real feature with two verifiers took 23.5 minutes and cost
+4.42 USD, with every role on GPT 6.2 Sol `:medium`. That is one run. A
+stronger model on a verifier costs much more. Start with `probes=1` on a
+small feature, and set a cost limit: [Usage](docs/usage.md#cost-and-time).
 
 </details>
 
@@ -233,7 +238,7 @@ Not today. The skill relies on omp's subagents, model roles and judge.
 ## Sibling skill
 
 **[branch-review](https://github.com/janbrennenstuhl/omp-branch-review)** reviews the
-code your branch built, before you open the pull request. Six reviewers read
+code your branch built, before you open the pull request. Eight reviewers read
 the change, and a verifier tries to refute every finding. Run it after
 `/speckit.implement` and `/speckit.converge`.
 

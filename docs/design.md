@@ -59,14 +59,14 @@ their results comparable and makes coverage visible: every claim must end as a
 finding, a question, held, or not checked.
 
 **Evidence or question.** A finding without a `path:line` that collides with
-the artifact is a question. This is the main guard against generic advice. The
-eval harness enforces the mechanical half: it checks that every cited path,
-line and quote exists.
+the artifact is a question. This is the main guard against generic advice.
+The mechanical half can be checked by a script: every cited path, line and
+quote must exist.
 
 **Two verifiers on different model families.** Only the verification stage is
 doubled. Extraction and the final report each need one author. The second
-verifier doubles the most expensive stage; the eval has to show that it finds
-things the first one misses, or it should be dropped.
+verifier doubles the most expensive stage. It must find things the first one
+misses, or it should be dropped. That is not measured yet.
 
 **Cross-examination instead of voting.** A finding only one verifier raised is
 sent to the other with the task to disprove it from the repository. A rebuttal
@@ -101,8 +101,7 @@ not findings.
 `slow` as fallbacks). Models are set in the user's config. Every agent asks
 for a review role first, so a review does not depend on the user's everyday
 `default` role. That role often runs with auto reasoning, which changes the
-effort per call and makes reviews incomparable with each other and with eval
-runs. The workhorse agents use `review_primary` and only the arbiter uses
+effort per call and makes reviews incomparable with each other. The workhorse agents use `review_primary` and only the arbiter uses
 `review_verify`, so the expensive model runs only where it decides the
 result. A user who sets nothing still gets a full review on the standard
 roles. Review roles start with `review_` and mean the same seat as in
@@ -121,7 +120,9 @@ structured-output settings.
 
 **Read-only, outside the repository.** The run directory is under the temp
 directory by default. Nothing is written into the feature directory, so a
-review never shows up in a diff.
+review never shows up in a diff. The agents need a write tool for the run
+directory and a shell for Git, so the instructions carry this rule, not the
+tool list.
 
 **User-level, not project-level.** The skill and agents ship as one omp
 plugin, installed once per user. The skill learns a project's rules at run
@@ -144,10 +145,6 @@ and the user decides. A mandatory hook would start two verifiers after every
 task generation, in a session already full of that work. `after_analyze`
 would match the old advice to review once analyze is clean, but many teams
 skip analyze. `before_implement` comes too late to change the spec cheaply.
-
-**Evals beside the skill.** The cases pin public commits and live in this
-repository, not in the reviewed project. The harness uses only the Python
-standard library.
 
 ## Limits
 

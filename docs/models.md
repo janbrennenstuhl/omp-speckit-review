@@ -43,11 +43,9 @@ review:
   findings differ for a reason you cannot see.
 - Claim extraction can get a low effort on a long spec and miss claims. A
   claim it misses is never checked.
-- A review is only comparable with an eval run, or with last week's review,
-  when both run on the same model at the same effort. A result from the
-  [eval harness](https://github.com/janbrennenstuhl/omp-review-evals)
-  describes one model at one effort, and auto changes the effort on every
-  call.
+- Two reviews are only comparable when both run on the same model at the
+  same effort. Auto changes the effort on every call, so you cannot compare a
+  review with last week's, or measure what a change to your config did.
 
 So `spec-claims` and `spec-probe-a` ask for `review_primary` first, and every
 config on this page sets it with a fixed effort. Keep `default` as it suits
@@ -78,7 +76,7 @@ Why these picks:
 - **`review_alt`: Claude Sonnet 5.5 `:medium`.** Only the family difference
   from `review_primary` matters. Sonnet reads code well at half the price of Opus,
   so the second verifier does not become a second expensive seat. `:medium`,
-  not `:high`: in one capped eval run (25 November 2026), `spec-probe-b` on
+  not `:high`: in one review with a cost limit (25 November 2026), `spec-probe-b` on
   Sonnet `:high` cost 3.58 USD and took 26.5 minutes, against 0.92 USD and
   5.3 minutes for `spec-probe-a` on Sol `:medium` doing the same pass. One
   run, not yet measured at `:medium`.
@@ -89,8 +87,8 @@ Why these picks:
 These picks are reasoned from the OpenRouter catalog and public benchmarks as
 of November 2026: Artificial Analysis, Terminal-Bench 4.1, and the code review
 boards CodePanel, CodeReviewBench and cross-review. **None of these pairings
-has been measured on this skill.** The recorded eval runs do not say which
-models they used. Treat this page as advice, and tell us what worked.
+has been measured on this skill.** Treat this page as advice, and tell us
+what worked.
 
 ### Fallbacks
 

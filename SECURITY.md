@@ -2,8 +2,7 @@
 
 ## Supported versions
 
-Only the latest version gets security fixes. speckit-review is v0 and has no
-release yet, so that is the head of `main`.
+Only the latest release gets security fixes.
 
 ## Report a vulnerability
 
@@ -29,6 +28,8 @@ Reports that break it are in scope, for example:
   tracked file, commit, push or comment.
 - The review writes outside its run directory, or outside `out=<dir>` when you
   give one.
+- Reviewed content makes an agent use its shell for anything other than
+  reading the repository and its Git history.
 - Reviewed content makes the review hide or drop a real finding in a way that
   the report does not show (prompt injection against the result).
 - The Spec Kit extension's hook runs the review without asking you.

@@ -54,7 +54,11 @@ The verifiers run five passes. The arbiter runs the first.
 - **Evidence or question.** A finding needs the artifact line and a
   `path:line` that collides with it. Without the second, it is a question.
 - **Read-only.** The review writes only to its run directory. It never
-  changes a tracked file, commits or comments.
+  changes a tracked file, commits or comments. The agents have a shell and a
+  write tool, because they read the Git history and write their results to
+  the run directory. The instructions set the limit, not a sandbox. Run the
+  review in a container or a virtual machine if you review a repository that
+  you do not trust at all.
 - **Report what held.** The report lists the statements that were checked and
   are correct.
 
