@@ -61,6 +61,9 @@ wrong one, please
   every role on one model, and one with a stronger second verifier stopped at
   its cost limit.
 - That the second verifier finds problems the first one misses.
+- **Next steps.** The rules in `references/report.md` have not run in a full
+  review. Not checked: that the arbiter writes the steps in the stated order,
+  and that the apply prompt edits the right lines in a new session.
 
 ## Known gaps
 

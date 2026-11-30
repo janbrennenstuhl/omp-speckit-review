@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- The report ends with **Next steps**: ordered prompts to decide, apply the edits, run `/speckit.clarify`, regenerate tasks and re-check, to run in a new session. `findings.json` holds them as `next_steps`.
+
 ## [0.1.0] - 2026-11-26
 
 First public release. Experimental: see [docs/status.md](docs/status.md) for what is confirmed and what is not.

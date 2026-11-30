@@ -160,6 +160,42 @@ class FindingsSchemaTest(unittest.TestCase):
         self.assertEqual(len(schema_errors(example, SCHEMA)), 2)
 
 
+class NextStepsTest(unittest.TestCase):
+    """The next steps must be safe to run in a new session."""
+
+    def setUp(self):
+        self.report = (SKILL_DIR / "references" / "report.md").read_text(encoding="utf-8")
+        blocks = re.findall(r"```json\n(.*?)\n```", self.report, re.S)
+        self.example = next(json.loads(b) for b in blocks if '"speckit-review/findings@1"' in b)
+
+    def test_report_names_every_kind(self):
+        kinds = SCHEMA["properties"]["next_steps"]["items"]["properties"]["kind"]["enum"]
+        for kind in kinds:
+            self.assertIn(f"`{kind}`", self.report)
+        self.assertEqual(self.report.count("## Next steps"), 2, "the rules and the report.md template")
+
+    def test_example_steps_are_in_order(self):
+        steps = self.example["next_steps"]
+        kinds = SCHEMA["properties"]["next_steps"]["items"]["properties"]["kind"]["enum"]
+        self.assertEqual([s["step"] for s in steps], list(range(1, len(steps) + 1)))
+        order = [kinds.index(s["kind"]) for s in steps]
+        self.assertEqual(order, sorted(order))
+        ids = {f["id"] for f in self.example["findings"]} | {q["id"] for q in self.example["questions"]}
+        for step in steps:
+            self.assertLessEqual(set(step["finding_ids"]), ids)
+
+    def test_example_steps_never_regenerate_the_spec_or_plan(self):
+        for step in self.example["next_steps"]:
+            for command in ("/speckit.specify", "/speckit.plan", "/speckit.constitution"):
+                self.assertNotIn(command, step["prompt"] or "")
+
+    def test_apply_prompt_stands_alone(self):
+        (apply,) = [s for s in self.example["next_steps"] if s["kind"] == "apply"]
+        self.assertRegex(apply["prompt"], r" /\S+/findings\.json", "an absolute run directory")
+        self.assertIn(self.example["feature_dir"], apply["prompt"])
+        self.assertIn("Commit nothing", apply["prompt"])
+
+
 class PackagingTest(unittest.TestCase):
     """The omp plugin and the Spec Kit extension must stay loadable and in step."""
 

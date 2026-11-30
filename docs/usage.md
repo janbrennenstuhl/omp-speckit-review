@@ -58,6 +58,7 @@ The report is printed in your session. It has:
 - **questions**, for problems the review could not prove from the code;
 - **what held**: the statements it checked and found correct;
 - **what was not checked**, and why.
+- **next steps**: the prompts to run, in order, to act on the review.
 
 A finding looks like this:
 
@@ -75,6 +76,27 @@ proposed · found by a, b · agreed
 
 The last line says how sure the review is: who found it (`a`, `b` or both),
 and whether the other verifier agreed, narrowed it, or failed to disprove it.
+
+## Act on the review
+
+The report ends with **Next steps**: one prompt per step for the whole
+feature, not one per finding. Run them in a new session, because the review
+fills the one it ran in. Each prompt names the run directory and the finding
+ids, so the new session needs no memory of the review.
+
+| Step | What you do |
+|---|---|
+| Decide | Choose between `change` and `alternative` for each `proposed` finding. Findings on contracts, decision records or project rules stay with you |
+| Apply | Paste the prompt. It edits the cited lines in the feature directory and skips any line that moved since the review |
+| Clarify | Run `/speckit.clarify` with the review's questions, at most five at a time |
+| Regenerate | Run `/speckit.tasks` once, when spec or plan changed |
+| Recheck | Run `/speckit.analyze`, and accept the review that `/speckit.tasks` offers |
+
+The steps never use `/speckit.specify` or `/speckit.plan`. The first creates
+a new feature, and the second rewrites whole files.
+
+The default run directory is under the temp directory. If you act on the
+review later, pass `out=<dir>` so the findings are still there.
 
 ## The run directory
 

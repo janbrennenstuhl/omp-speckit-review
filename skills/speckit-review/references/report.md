@@ -160,6 +160,19 @@ the formal definition.
   "dropped": [
     {"candidate_id": "B4", "reason": "Handled by the fallback at web/src/Icon.tsx:22"}
   ],
+  "next_steps": [
+    {"step": 1, "kind": "decide", "finding_ids": ["F1"], "prompt": null,
+     "note": "F1: keep `change` or take `alternative`. Edit F1=change in step 2 to F1=alternative if you take it."},
+    {"step": 2, "kind": "apply", "finding_ids": ["F1"],
+     "prompt": "Apply findings F1=change from /tmp/speckit-review/20261126-1402/findings.json. For each finding, open artifact.path at artifact.line and check that artifact.quote is there. Replace it with the chosen text. Skip a finding whose quote is not at its line, and say so. If HEAD is not the head in findings.json, say so first. Edit only files in specs/123-example. Commit nothing.",
+     "note": null},
+    {"step": 3, "kind": "clarify", "finding_ids": ["Q1"],
+     "prompt": "/speckit.clarify Q1: One sentence.", "note": null},
+    {"step": 4, "kind": "regenerate", "finding_ids": [],
+     "prompt": "/speckit.tasks", "note": "spec.md changed in steps 2 and 3."},
+    {"step": 5, "kind": "recheck", "finding_ids": [],
+     "prompt": "/speckit.analyze", "note": "Then accept the review that /speckit.tasks offers. The run directory is under the temp directory: it must still exist when you run step 2."}
+  ],
   "stats": {"claims": 143, "candidates": 19, "findings": 8, "questions": 3, "held": 96, "not_checked": 5, "dropped": 4}
 }
 ```
@@ -188,6 +201,47 @@ Rules:
 - There is no limit on findings. Keep every finding that survives your
   check. Merge findings with the same cause into one; that is the only reason
   to reduce the number. The report shows the less severe ones in short form.
+
+## Next steps
+
+After the findings, write `next_steps`: the steps the author runs to act on
+the review, in order. A step is one prompt for the whole feature, never one
+per finding. The author runs the steps in a new session, because this one is
+full. Each prompt must therefore stand alone: it names the run directory in
+full and the finding ids, and it assumes no memory of this review.
+
+Build the steps from the buckets, in the order of the table. Leave a kind out
+when nothing goes into it, and number the steps that remain from 1.
+With no findings and no questions, `next_steps` is empty.
+
+| Order | `kind` | What goes in | `prompt` |
+|---|---|---|---|
+| 1 | `decide` | Every `proposed` finding, every finding on a contract file, decision record or project rule, and every question that `clarify` cannot take | `null`. The `note` names each id and what the author chooses |
+| 2 | `apply` | Every `auto` finding and every `proposed` finding on an editable artifact, the latter as `F2=change` | The apply prompt below |
+| 3 | `clarify` | Questions and `question` findings whose artifact is `spec.md`, at most five per step. Write a second `clarify` step for more | `/speckit.clarify` followed by `Q1: <question> Q2: <question>` |
+| 4 | `regenerate` | Nothing; it follows from steps 2 and 3 | `/speckit.tasks`, when step 2 or 3 changes `spec.md`, `plan.md`, `research.md` or `data-model.md` |
+| 5 | `recheck` | Findings on `tasks.md` that a regeneration would overwrite | `/speckit.analyze`. The `note` says to accept the review that `/speckit.tasks` offers, or to run it again |
+
+Rules:
+
+- An editable artifact is `spec.md`, `plan.md`, `tasks.md`, `research.md`,
+  `data-model.md` or `quickstart.md` in the feature directory. A finding on
+  anything else goes to `decide`, never to `apply`.
+- When a `regenerate` step exists, a finding on `tasks.md` does not go to
+  `apply`, because `/speckit.tasks` replaces the file. List it under
+  `recheck` instead, so the author checks the new `tasks.md` for it.
+- The `apply` prompt is: "Apply findings `<ids>` from
+  `<run>/findings.json`. For each finding, open artifact.path at
+  artifact.line and check that artifact.quote is there. Replace it with the
+  chosen text. Skip a finding whose quote is not at its line, and say so. If
+  HEAD is not the head in findings.json, say so first. Edit only files in
+  `<feature_dir>`. Commit nothing." Write `<run>` as an absolute path.
+- Never write `/speckit.specify`, `/speckit.plan` or `/speckit.constitution`
+  into a step. `specify` creates a new feature, and `plan` and `constitution`
+  rewrite whole files. A finding that needs a rule changed goes to `decide`,
+  and the `note` says so.
+- When the run directory is under the temp directory, the last step's `note`
+  says that the directory must still exist when the author runs step 2.
 
 ## report.md
 
@@ -243,6 +297,18 @@ that carry the design:
 
 <n> candidates were dropped after re-checking. <One line per dropped candidate
 that a reader might otherwise expect to see, with the reason.>
+
+## Next steps
+
+Run these in a new session, in this order.
+
+1. **Decide** <note>
+2. **Apply**
+   ```text
+   <prompt>
+   ```
+<... one numbered item per entry of next_steps, the prompt in a text block,
+the note after it. Omit the section when next_steps is empty.>
 ````
 
 Writing rules for the report:

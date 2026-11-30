@@ -279,6 +279,53 @@
         }
       }
     },
+    "next_steps": {
+      "type": "array",
+      "description": "The steps the author runs in a new session to act on the review, in order. One prompt per step for the whole feature.",
+      "items": {
+        "type": "object",
+        "required": [
+          "step",
+          "kind",
+          "finding_ids",
+          "prompt"
+        ],
+        "properties": {
+          "step": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "kind": {
+            "enum": [
+              "decide",
+              "apply",
+              "clarify",
+              "regenerate",
+              "recheck"
+            ]
+          },
+          "finding_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[FQ][0-9]+$"
+            }
+          },
+          "prompt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
     "stats": {
       "type": "object"
     }
