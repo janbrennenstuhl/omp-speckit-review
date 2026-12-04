@@ -1,0 +1,65 @@
+# Model roles for speckit-review.
+#
+# Merge these keys into ~/.omp/agent/config.yml (or the config.yml of the omp
+# profile you use). Replace every <placeholder> with a model ID that
+# `omp models` lists on your machine.
+#
+# Which model fits each role, a ready-made config and variations:
+# docs/models.md. This file holds placeholders only.
+#
+# The skill and its agents name roles only. Custom roles start with review_
+# and mean the same seat as in omp-branch-review, so one config serves both.
+# No model ID appears in the skill, so you change models here and nowhere else.
+
+# Set every review role with a fixed effort such as :medium or :high, never
+# auto. Auto lets omp choose the effort per call, so two reviews would no
+# longer be comparable. The review roles also keep the review independent of
+# omp's default and slow roles: leave those as they suit your other omp work,
+# auto reasoning included.
+
+modelRoles:
+  # The workhorse: claim extraction (spec-claims) and the first verifier
+  # (spec-probe-a). A strong, cost-efficient code reader at a fixed, moderate
+  # effort. If unset, both fall back to omp's default role and its effort.
+  review_primary: <provider>/<model-a>:medium
+
+  # Second verifier (spec-probe-b). Use a model from a DIFFERENT family than
+  # review_primary. The value of the second verifier is that it makes different
+  # mistakes. If unset, it falls through to @default: you still get a second
+  # independent read, but not a second model family.
+  review_alt: <provider>/<model-c>:high
+
+  # The exception: the arbiter and intent pass (spec-arbiter), and nothing
+  # else. Your strongest judgment, from another family than review_primary.
+  # It runs once per review, so an expensive model costs little here. If
+  # unset, the arbiter falls back to omp's slow role.
+  review_verify: <provider>/<model-b>:high
+
+  # Typed judgments: duplicate detection. A decision model fits here. Leave
+  # unset to let the arbiter decide duplicates.
+  judge: <provider>/<decision-model>
+
+retry:
+  fallbackChains:
+    # An empty chain keeps judgments on the model above. When it is down, the
+    # skill sends every candidate to the arbiter instead of asking another model.
+    judge: []
+
+# Judge timeouts
+#
+# omp sends up to 32 judge requests at once from a batch unless the caller
+# sets a lower number. The skill sets it (argument judge-concurrency, default
+# 2). Two more settings decide whether a slow judge times out:
+#
+# 1. Your model server. Requests beyond its parallel slots wait in a queue,
+#    and the wait counts against every timeout. Give the server at least as
+#    many slots as judge-concurrency, or run the skill with judge-concurrency=1.
+#
+# 2. judgment.attemptTimeoutMs (default 3000 ms). omp applies it to a judge
+#    attempt ONLY while a fallback entry remains in retry.fallbackChains.judge.
+#    With the empty chain above it does not apply. If you configure a chain,
+#    raise the limit for a local model, or queued requests fall through to the
+#    next entry:
+#
+# judgment:
+#   attemptTimeoutMs: 15000
