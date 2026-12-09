@@ -29,25 +29,9 @@ and cites the line.
 
 ---
 
-## Where it fits
-
-Two read-only review gates for Spec Kit on
-[oh-my-pi](https://github.com/can1357/oh-my-pi) (omp). **speckit-review checks
-the plan before you build.** [branch-review](https://github.com/janbrennenstuhl/omp-branch-review)
-checks the build before you merge.
-
-```mermaid
-flowchart LR
-    S[specify] --> P[plan] --> T[tasks] --> SR[speckit-review] --> I[implement] --> C[converge] --> BR[branch-review] --> PR[pull request]
-    classDef here fill:#f3e3e7,stroke:#a5435a,stroke-width:2.5px,color:#1c2024
-    classDef gate stroke:#82878c,stroke-dasharray:5 5
-    class SR here
-    class BR gate
-```
-
 ## Why
 
-`speckit-analyze` checks that spec, plan and tasks agree **with each other**.
+`/speckit.analyze` checks that spec, plan and tasks agree **with each other**.
 Nothing checks that they agree **with the code**. So a spec can pass every
 check and still:
 
@@ -62,7 +46,8 @@ does the same, and every finding must cite the line.**
 
 ## Quick start
 
-**1. Install the omp plugin**
+**1. Install the omp plugin.** speckit-review runs on
+[oh-my-pi](https://github.com/can1357/oh-my-pi) (omp).
 
 ```sh
 git clone https://github.com/janbrennenstuhl/omp-speckit-review
@@ -79,7 +64,7 @@ roles](docs/models.md).
 
 **3. Review a feature.** On the feature branch of a Spec Kit project:
 
-```
+```text
 /skill:speckit-review
 ```
 
@@ -189,8 +174,8 @@ it to miss problems and to change. What is confirmed and what is not:
 
 | Page | Read it to |
 |---|---|
-| [Installation](docs/installation.md) | Install the plugin or the Spec Kit extension |
-| [Spec Kit](docs/spec-kit.md) | See where the review fits next to `speckit-analyze` and `speckit-converge` |
+| [Installation](docs/installation.md) | Install the plugin and, if you want it, the Spec Kit extension |
+| [Spec Kit](docs/spec-kit.md) | See where the review fits next to `/speckit.analyze` and `/speckit.converge` |
 | [Models](docs/models.md) | Choose a model for each role, and tune the judge |
 | [Usage](docs/usage.md) | Use every argument, read the report, know what it costs |
 | [How it works](docs/how-it-works.md) | Understand claims, passes and cross-examination |
@@ -214,9 +199,9 @@ directory. The instructions limit what they do with them, not a sandbox. More:
 </details>
 
 <details>
-<summary><b>Does it replace <code>speckit-analyze</code>?</b></summary>
+<summary><b>Does it replace <code>/speckit.analyze</code>?</b></summary>
 
-No. `speckit-analyze` checks the artifacts against each other. This review
+No. `/speckit.analyze` checks the artifacts against each other. This review
 checks them against the code and does not repeat that work. Run both.
 
 </details>
@@ -225,7 +210,7 @@ checks them against the code and does not repeat that work. Run both.
 <summary><b>How long does it take, and what does it cost?</b></summary>
 
 One review of a real feature with two verifiers took 23.5 minutes and cost
-4.42 USD, with every role on GPT 6.2 Sol `:medium`. That is one run. A
+4.42 USD, with every role on GPT-6.2 Sol `:medium`. That is one run. A
 stronger model on a verifier costs much more. Start with `probes=1` on a
 small feature, and set a cost limit: [Usage](docs/usage.md#cost-and-time).
 
