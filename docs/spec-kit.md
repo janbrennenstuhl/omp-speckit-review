@@ -28,12 +28,18 @@ Why the gap exists: [Design](design.md#the-gap).
 
 ## The extension
 
-The Spec Kit extension adds the command `/speckit.spec-review.run` and an
-optional `after_tasks` hook. When `/speckit.tasks` finishes, Spec Kit offers
-the review and you decide. It never runs unasked, because a review takes time
-and money.
+The Spec Kit extension adds two commands and an optional `after_tasks` hook:
+
+- `/speckit.spec-review.run` starts the read-only review.
+- `/speckit.spec-review.remediate` triages `findings.json` and updates the
+  feature's artifacts.
+
+When `/speckit.tasks` finishes, Spec Kit offers `/speckit.spec-review.run` and
+you decide. It never runs unasked, because a review takes time and money.
 
 Decline the hook if you want a clean context, and run
-`/speckit.spec-review.run` later in a fresh session.
+`/speckit.spec-review.run` later in a fresh session. After applying fixes with
+`/speckit.spec-review.remediate`, run `/speckit.analyze` to verify cross-artifact
+consistency and re-run the affected review passes.
 
 Install and remove it: [Installation](installation.md#3-the-spec-kit-extension-optional).

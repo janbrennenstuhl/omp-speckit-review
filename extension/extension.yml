@@ -1,9 +1,8 @@
 # Spec Kit extension for omp-speckit-review.
 #
-# This extension is only the trigger. It adds one command and an optional
-# after_tasks hook to a Spec Kit project. The review itself is the
-# speckit-review skill, which the omp plugin omp-speckit-review in this
-# repository provides.
+# This extension is only the trigger. It adds two commands (review and
+# remediation) and an optional after_tasks hook to a Spec Kit project. The
+# skills live in the omp plugin omp-speckit-review in this repository.
 #
 # Install into a Spec Kit project:
 #   specify extension add --dev <path to this repository>/extension
@@ -16,7 +15,7 @@ extension:
   version: "0.1.0"
   description: "Review spec, plan and tasks against the repository they will change, before implementation. Needs the omp-speckit-review omp plugin."
   category: "process"
-  effect: "read-only"
+  effect: "read-write"
   author: "jbspeakr"
   repository: "https://github.com/janbrennenstuhl/omp-speckit-review"
   homepage: "https://github.com/janbrennenstuhl/omp-speckit-review"
@@ -31,6 +30,9 @@ provides:
     - name: "speckit.spec-review.run"
       file: "commands/run.md"
       description: "Review the feature's spec, plan and tasks against the repository"
+    - name: "speckit.spec-review.remediate"
+      file: "commands/remediate.md"
+      description: "Remediate findings and questions from a spec review in the feature's artifacts"
 
 hooks:
   # Optional: Spec Kit shows the prompt and the user decides. A mandatory hook

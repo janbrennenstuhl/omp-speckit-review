@@ -1,8 +1,8 @@
 # omp-speckit-review: agent context
 
-This repository is an oh-my-pi (omp) plugin: a review skill and four omp
-agent definitions. It also holds a Spec Kit extension that triggers the
-review. Read `README.md` for what it does and
+This repository is an oh-my-pi (omp) plugin: two skills (`speckit-review` and
+`speckit-remediate`) and four omp agent definitions. It also holds a Spec Kit
+extension that triggers both skills. Read `README.md` for what it does and
 `docs/design.md` for why.
 
 ## Layout
@@ -12,8 +12,9 @@ review. Read `README.md` for what it does and
 | `package.json` | omp plugin manifest | Keep the `omp` field. Same version as `extension/extension.yml` |
 | `skills/speckit-review/SKILL.md` | The lead's playbook | Keep it short; detail belongs in `references/` |
 | `skills/speckit-review/references/` | `claims.md`, `passes.md`, `judge.md`, `report.md` | The single source of the instructions |
+| `skills/speckit-remediate/SKILL.md` | Companion remediation skill | Edits only feature artifacts inside `feature_dir` |
 | `agents/` | Thin omp agent definitions | Name, role and a few lines; no instructions that belong in a reference. `bash` and `write` are for Git and the run directory only |
-| `extension/` | Spec Kit extension: `extension.yml`, `commands/run.md` | The command only calls the skill. The hook stays optional |
+| `extension/` | Spec Kit extension: `extension.yml`, `commands/run.md`, `commands/remediate.md` | Each command only calls its skill. The hook stays optional |
 | `config/roles.example.yml` | Example model roles | Placeholders only, never a real model ID |
 | `README.md`, `docs/` | User documentation: installation, Spec Kit, models, usage, how it works, status, design | Written for users. Contributor notes go in `CONTRIBUTING.md` and here |
 | `schema/findings.schema.json` | The format of `findings.json` | Same vocabulary as `references/report.md` |

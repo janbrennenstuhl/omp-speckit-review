@@ -91,6 +91,36 @@ The last line of the output names the run directory. It holds:
 
 Nothing is written into your repository.
 
+## Remediate findings
+
+After a review, start a fresh session and run:
+
+```text
+/skill:speckit-remediate
+/skill:speckit-remediate <run-dir-or-findings.json>
+/skill:speckit-remediate <run-dir> mode=auto-only
+/skill:speckit-remediate <run-dir> mode=plan
+```
+
+With the Spec Kit extension, use `/speckit.spec-review.remediate` with the same
+arguments.
+
+The remediation skill reads `<run>/findings.json` and edits only files inside
+the feature directory (`spec.md`, `plan.md`, `tasks.md`, `research.md`,
+`data-model.md`, `quickstart.md`, `contracts/`). It never edits application
+code, tests, project rules, or files outside the feature directory.
+
+| Mode | What it does |
+|---|---|
+| `interactive` (default) | Asks you to answer `questions` and choose how to handle `proposed` findings, then applies approved and `auto` edits |
+| `auto-only` | Applies verified `auto` findings only and leaves `questions` and `proposed` findings deferred |
+| `plan` | Shows the planned decisions and edits without writing any file |
+
+Before editing, it re-reads each cited artifact quote and code line to catch
+stale findings. After editing, it propagates changes across `spec.md`,
+`plan.md`, and `tasks.md`, and prints follow-up commands to run
+`/speckit.analyze` and a scoped `/skill:speckit-review`.
+
 ## When parts are missing
 
 The review degrades instead of failing. The report header names each degraded

@@ -69,8 +69,9 @@ git clone https://github.com/janbrennenstuhl/omp-speckit-review
 omp plugin link ./omp-speckit-review
 ```
 
-The plugin is called `omp-speckit-review`. The skill it provides is
-`speckit-review`, so you invoke it as `/skill:speckit-review`.
+The plugin is called `omp-speckit-review`. It provides `/skill:speckit-review`
+to review a feature and `/skill:speckit-remediate` to apply fixes from the
+findings.
 
 **2. Choose your models.** It works with the models you already have
 configured. For better results, [assign models to the review
@@ -155,8 +156,17 @@ More: [How it works](docs/how-it-works.md) · [Design](docs/design.md).
 /skill:speckit-review judge=off out=./review-123
 ```
 
-With the Spec Kit extension, `/speckit.spec-review.run` takes the same
-arguments. All arguments and defaults: [Usage](docs/usage.md).
+To apply fixes from the resulting `findings.json` in a fresh session:
+
+```text
+/skill:speckit-remediate                                 # triage and apply from the latest review
+/skill:speckit-remediate ./review-123 mode=auto-only     # apply only bucket=auto findings
+/skill:speckit-remediate ./review-123 mode=plan          # dry-run without editing files
+```
+
+With the Spec Kit extension, `/speckit.spec-review.run` and
+`/speckit.spec-review.remediate` take the same arguments. All arguments and
+defaults: [Usage](docs/usage.md).
 
 ## Models
 
@@ -192,11 +202,13 @@ it to miss problems and to change. What is confirmed and what is not:
 <details>
 <summary><b>Does it change my repository?</b></summary>
 
-No. It writes only to a run directory under your temp directory, or to
-`out=<dir>` if you give one. It never edits a tracked file, commits, pushes or
-comments on a pull request. The agents have a shell and a write tool, because
-they read the Git history and write their results to the run directory. The
-instructions limit what they do with them, not a sandbox. More:
+No for `/skill:speckit-review`. It writes only to a run directory under your
+temp directory, or to `out=<dir>` if you give one. It never edits a tracked
+file, commits, pushes or comments on a pull request. The companion
+`/skill:speckit-remediate` edits only Spec Kit artifacts inside the feature
+directory when you invoke it explicitly. The agents have a shell and a write
+tool, because they read the Git history and write their results to the run
+directory. The instructions limit what they do with them, not a sandbox. More:
 [How it works](docs/how-it-works.md#three-rules).
 
 </details>

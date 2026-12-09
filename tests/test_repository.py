@@ -94,6 +94,16 @@ class SkillTest(unittest.TestCase):
         for reference in re.findall(r"references/([a-z-]+\.md)", body):
             self.assertTrue((SKILL_DIR / "references" / reference).is_file(), reference)
 
+    def test_remediate_skill_frontmatter(self):
+        remediate_dir = REPO / "skills" / "speckit-remediate"
+        fields, body = frontmatter(remediate_dir / "SKILL.md")
+        self.assertEqual(fields["name"], "speckit-remediate")
+        self.assertTrue(fields["description"])
+        for reference in re.findall(r"skill://speckit-review/references/([a-z-]+\.md)", body):
+            self.assertTrue((SKILL_DIR / "references" / reference).is_file(), reference)
+        self.assertIn("mode=interactive|auto-only|plan", body)
+        self.assertIn("findings.json", body)
+
     def test_agents(self):
         agents = {}
         for path in sorted((REPO / "agents").glob("*.md")):
@@ -181,7 +191,10 @@ class PackagingTest(unittest.TestCase):
 
     def test_omp_plugin_layout(self):
         # omp discovers skills/<name>/SKILL.md and agents/*.md in a plugin root.
-        self.assertEqual([p.name for p in (REPO / "skills").iterdir()], ["speckit-review"])
+        self.assertEqual(
+            sorted(p.name for p in (REPO / "skills").iterdir() if p.is_dir()),
+            ["speckit-remediate", "speckit-review"],
+        )
         # omp also loads these from a plugin root. The Spec Kit command must not
         # become an omp command, and a root plugin.json would hand the skills to
         # another loader.
@@ -198,11 +211,11 @@ class PackagingTest(unittest.TestCase):
         self.assertEqual(version, package["version"], "bump the plugin and the extension together")
         (description,) = [d for d in self.yaml_scalars(text, "description") if "omp plugin" in d]
         self.assertLess(len(description), 200)
-        self.assertEqual(self.yaml_scalars(text, "effect"), ["read-only"])
+        self.assertEqual(self.yaml_scalars(text, "effect"), ["read-write"])
         self.assertTrue(self.yaml_scalars(text, "speckit_version"))
 
         commands = [n for n in self.yaml_scalars(text, "name") if n.startswith("speckit.")]
-        self.assertEqual(commands, [f"speckit.{ext_id}.run"])
+        self.assertEqual(commands, [f"speckit.{ext_id}.run", f"speckit.{ext_id}.remediate"])
         for name in commands:
             self.assertRegex(name, rf"^speckit\.{re.escape(ext_id)}\.[a-z0-9-]+$")
         for path in self.yaml_scalars(text, "file"):
@@ -210,16 +223,21 @@ class PackagingTest(unittest.TestCase):
 
         hooks = re.search(r"^hooks:\n((?:[ #].*\n|\n)*)", text, re.M).group(1)
         self.assertEqual(re.findall(r"^  ([a-z_]+):", hooks, re.M), ["after_tasks"])
-        self.assertEqual(self.yaml_scalars(hooks, "command"), commands)
+        self.assertEqual(self.yaml_scalars(hooks, "command"), [f"speckit.{ext_id}.run"])
         self.assertEqual(self.yaml_scalars(hooks, "optional"), ["true"], "the review is too costly to run unasked")
         self.assertEqual(self.yaml_scalars(hooks, "condition"), [], "the command templates skip hooks with a condition")
 
-    def test_speckit_command_is_a_thin_shim(self):
-        fields, body = frontmatter(self.EXTENSION / "commands" / "run.md")
-        self.assertTrue(fields["description"])
-        self.assertIn("$ARGUMENTS", body)
-        self.assertIn("skill://speckit-review", body)
-        self.assertLess(len(body.splitlines()), 40, "instructions belong in the skill, not the command")
+    def test_speckit_commands_are_thin_shims(self):
+        expected = {
+            "run.md": "skill://speckit-review",
+            "remediate.md": "skill://speckit-remediate",
+        }
+        for filename, skill_uri in expected.items():
+            fields, body = frontmatter(self.EXTENSION / "commands" / filename)
+            self.assertTrue(fields["description"], filename)
+            self.assertIn("$ARGUMENTS", body, filename)
+            self.assertIn(skill_uri, body, filename)
+            self.assertLess(len(body.splitlines()), 40, f"{filename}: instructions belong in the skill, not the command")
 
 
 if __name__ == "__main__":
