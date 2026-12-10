@@ -8,8 +8,8 @@ There are two parts:
 
 | Part | What it gives you | Install |
 |---|---|---|
-| **omp plugin** | The skill and its four agents | Once per user |
-| **Spec Kit extension** | A `/speckit.spec-review.run` command and an optional hook after `/speckit.tasks` | Once per project, optional |
+| **omp plugin** | The review and remediation skills and four agents | Once per user |
+| **Spec Kit extension** | `/speckit.spec-review.run`, `/speckit.spec-review.remediate`, and an optional hook after `/speckit.tasks` | Once per project, optional |
 
 ## 1. The omp plugin
 
@@ -19,7 +19,7 @@ omp plugin link ./omp-speckit-review
 ```
 
 `omp plugin link` links the clone into omp's plugin directory. omp loads the
-skill and the agents from it, and `git pull` in the clone updates them.
+skills and the agents from it, and `git pull` in the clone updates them.
 
 Check it:
 
@@ -47,10 +47,12 @@ specify integration install omp      # if the project does not use it yet
 specify extension add --dev <path to the clone>/extension
 ```
 
-This needs Spec Kit 0.11.7 or later. It adds two things:
+This needs Spec Kit 0.11.7 or later. It adds three things:
 
-- the command `/speckit.spec-review.run`, which starts the review and passes
-  its arguments to the skill;
+- the command `/speckit.spec-review.run`, which starts the read-only review and
+  passes its arguments to `speckit-review`;
+- the command `/speckit.spec-review.remediate`, which triages `findings.json`
+  and updates artifacts in the feature directory via `speckit-remediate`;
 - an **optional** `after_tasks` hook. When `/speckit.tasks` finishes, Spec Kit
   offers the review and you decide. It never runs unasked, because a review
   takes time and money.

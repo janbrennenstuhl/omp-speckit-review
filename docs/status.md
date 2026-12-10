@@ -56,6 +56,9 @@ wrong one, please
   --dev` has not been run. Not checked: that the command lands in
   `.omp/commands/`, that the hook prompt appears after `/speckit.tasks`, and
   that the command can read `skill://speckit-review`.
+- The companion remediation skill (`/skill:speckit-remediate`) and Spec Kit
+  command (`/speckit.spec-review.remediate`) have not been run end to end on a
+  real feature yet.
 - The model recommendations in [Models](models.md). No pairing has been
   measured. The recommended config has not run as a whole: one review had
   every role on one model, and one with a stronger second verifier stopped at
